@@ -130,3 +130,11 @@ Quando serve contesto non già presente in questo progetto:
 4. Solo allora entra nelle pagine specifiche della wiki
 
 Non leggere la wiki per domande generiche di coding o task estranei a CasaZero.
+
+## Gestione sessione e cache
+
+- Scegli modello ed effort a inizio sessione e non cambiarli a metà task.
+- Quando devo interrompere il lavoro: prima scrivi un handoff breve (stato, file toccati, prossimo passo) in `docs/handoffs/`, oppure ti chiedo `/compact` a un punto di pausa naturale.
+- Se riprendo dopo più di 1 ora (5 minuti se uso una chiave API): proponi di aprire una sessione nuova partendo dall'ultimo handoff invece di continuare quella vecchia.
+- Tra task non collegati proponi `/clear`.
+- Non rileggere file interi se già letti in questa sessione.
