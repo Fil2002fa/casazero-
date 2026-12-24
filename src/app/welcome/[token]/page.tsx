@@ -141,7 +141,7 @@ function WelcomeResidente({
           <div className="space-y-3">
             <FeatureRow
               icon={<Wrench className="w-4 h-4" />}
-              title="27 manutenzioni"
+              title="Piano di manutenzione"
               desc="Scadenzario automatico con priorità e promemoria"
             />
             <FeatureRow

@@ -282,7 +282,7 @@ export function FornitoriManager({
 
       <div className="flex items-center justify-between">
         <p className="text-sm font-medium text-text-primary">
-          {scope.kind === 'builder' ? pluralize(suppliers.length, 'fornitore', 'fornitori') : `${suppliers.length} fornitore/i`}
+          {pluralize(suppliers.length, 'fornitore', 'fornitori')}
         </p>
         <button
           onClick={() => setShowForm(!showForm)}
