@@ -19,7 +19,7 @@
 }
 .brandMark { flex: 0 0 31px; height: 31px; border-radius: 11px; background: var(--petrol); color: white; display: grid; place-items: center; font-weight: 750; font-size: 11px; letter-spacing: -.07em; }
 .brandName { font-weight: 740; letter-spacing: -.04em; font-size: 17px; }
-.brandSub { font-size: 10px; color: #6f817b; font-weight: 600; margin: 1px 0 0; overflow-wrap: anywhere; }
+.brandSub { font-size: 10px; color: #5c6e67; font-weight: 600; margin: 1px 0 0; overflow-wrap: anywhere; }
 
 @media (max-width: 400px) {
   .appTop { padding: calc(15px + env(safe-area-inset-top, 0px)) 18px 10px; }

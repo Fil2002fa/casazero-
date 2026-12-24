@@ -175,8 +175,8 @@ export default async function SegnalazioneDashboardPage({ params }: { params: Pr
               {contact ? (
                 <div className="space-y-1 text-sm">
                   <p className="text-neutral-900">{contact.name ?? 'Nome non indicato'}</p>
-                  {contact.phone && <a href={`tel:${contact.phone.replace(/[^\d+]/g, '')}`} className="flex items-center gap-2 min-h-11 lg:min-h-0 text-brand-dark underline underline-offset-2"><Phone className="w-4 h-4" strokeWidth={1.6} aria-hidden="true" />{contact.phone}</a>}
-                  {contact.email && <a href={`mailto:${contact.email}`} className="block text-brand-dark underline underline-offset-2 break-all">{contact.email}</a>}
+                  {contact.phone && <a href={`tel:${contact.phone.replace(/[^\d+]/g, '')}`} className="flex items-center gap-2 min-h-11 lg:min-h-6 text-brand-dark underline underline-offset-2"><Phone className="w-4 h-4" strokeWidth={1.6} aria-hidden="true" />{contact.phone}</a>}
+                  {contact.email && <a href={`mailto:${contact.email}`} className="flex items-center min-h-11 lg:min-h-6 text-brand-dark underline underline-offset-2 break-all">{contact.email}</a>}
                 </div>
               ) : <p className="text-sm text-neutral-500">Questa unità non ha un residente nel portale: gli aggiornamenti non arrivano a nessuno, avvisalo tu.</p>}
               {isBuilder && (
@@ -194,8 +194,8 @@ export default async function SegnalazioneDashboardPage({ params }: { params: Pr
                   {systemSuppliers.map(s => (
                     <li key={s.id} className="text-sm">
                       <p className="font-medium text-neutral-900">{s.name}</p>
-                      {s.phone && <a href={`tel:${s.phone.replace(/[^\d+]/g, '')}`} className="block text-brand-dark underline underline-offset-2">{s.phone}</a>}
-                      {s.email && <a href={`mailto:${s.email}`} className="block text-brand-dark underline underline-offset-2 break-all">{s.email}</a>}
+                      {s.phone && <a href={`tel:${s.phone.replace(/[^\d+]/g, '')}`} className="flex items-center min-h-11 lg:min-h-6 text-brand-dark underline underline-offset-2">{s.phone}</a>}
+                      {s.email && <a href={`mailto:${s.email}`} className="flex items-center min-h-11 lg:min-h-6 text-brand-dark underline underline-offset-2 break-all">{s.email}</a>}
                     </li>
                   ))}
                 </ul>

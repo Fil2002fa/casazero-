@@ -6,7 +6,7 @@
 .system summary:focus-visible { outline: 3px solid #a3c9b9; outline-offset: -3px; border-radius: 17px; }
 .sysBody { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .sysTitle { font-weight: 760; font-size: 14px; color: #1e413b; }
-.chevron { color: #7f9488; flex-shrink: 0; transition: transform .18s ease; }
+.chevron { color: #5c6e67; flex-shrink: 0; transition: transform .18s ease; }
 .system[open] .chevron { transform: rotate(180deg); }
 .content { border-top: 1px solid #edf0eb; }
 .box { border: 1px solid #e0e7e0; border-radius: 17px; background: #fff; overflow: hidden; }
@@ -14,13 +14,13 @@
 .installer strong { font-weight: 720; color: var(--ink); }
 .row { display: flex; align-items: center; gap: 11px; min-height: 54px; padding: 10px 15px; border-bottom: 1px solid #edf0eb; }
 .row:last-child { border-bottom: 0; }
-.rowIcon { color: #6b8378; flex-shrink: 0; }
+.rowIcon { color: #5c6e67; flex-shrink: 0; }
 .rowBody { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .rowTitle { font-weight: 680; font-size: 13px; line-height: 1.35; }
-.rowSub { font-size: 11.5px; line-height: 1.45; color: #66786f; margin-top: 2px; }
+.rowSub { font-size: 11.5px; line-height: 1.45; color: #5c6e67; margin-top: 2px; }
 .overdue { color: var(--red); font-weight: 680; }
 .soon { color: var(--amber); font-weight: 680; }
-.calm { color: #66786f; }
+.calm { color: #5c6e67; }
 .reminder { color: #185fa5; }
-.none { margin: 0; padding: 12px 15px; font-size: 12px; color: #66786f; }
+.none { margin: 0; padding: 12px 15px; font-size: 12px; color: #5c6e67; }
 @media (prefers-reduced-motion: reduce) { .chevron { transition: none; } }

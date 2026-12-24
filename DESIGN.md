@@ -22,7 +22,7 @@ colors:
   semantic-blue: "#185FA5"
   semantic-blue-bg: "#E6F1FB"
   status-overdue: "#B42318"
-  status-inprogress: "#B45309"
+  status-inprogress: "#A34B08"
   status-reminder: "#175CD3"
 typography:
   display:
@@ -169,7 +169,7 @@ Palette quasi monocromatica: il verde profondo domina header, azioni primarie e 
 
 ### Status (v2 — componenti condivisi `ui/`)
 - **Scaduta** (`#B42318`, sfondo = alpha 0.08 dello stesso colore): `StatusBadge` variant `scaduta`.
-- **In corso** (`#B45309`, sfondo alpha 0.08): `StatusBadge` variant `in_corso`.
+- **In corso** (`#A34B08`, sfondo alpha 0.08): `StatusBadge` variant `in_corso`.
 - **Promemoria** (`#175CD3`, sfondo alpha 0.08): esclusivo di `PromemoriaBadge` — mai combinabile con uno stato di scadenza, per costruzione del componente, non per convenzione.
 - **Pianificata**: `neutral-600` su `neutral-600` alpha 0.07 (nessun colore semantico dedicato — è l'assenza di urgenza, non uno stato).
 - **Completata**: `brand-dark` su `brand-dark` alpha 0.08 — riusa il primario invece di un verde "successo" dedicato.

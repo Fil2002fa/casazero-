@@ -109,7 +109,7 @@ export default async function SchedaUnitaPage({ params }: { params: Promise<{ id
               <li key={i} className="text-sm">
                 <p className="text-neutral-900">{m.profiles?.full_name ?? 'Nome non indicato'}</p>
                 {m.profiles?.phone && (
-                  <a href={`tel:${m.profiles.phone.replace(/[^\d+]/g, '')}`} className={cn(LINK, 'inline-flex items-center gap-2 min-h-11 lg:min-h-0')}>
+                  <a href={`tel:${m.profiles.phone.replace(/[^\d+]/g, '')}`} className={cn(LINK, 'inline-flex items-center gap-2 min-h-11 lg:min-h-6')}>
                     <Phone className="w-4 h-4" strokeWidth={1.6} aria-hidden="true" />{m.profiles.phone}
                   </a>
                 )}

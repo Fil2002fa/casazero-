@@ -36,7 +36,7 @@
 
   /* Stato v2 (design system) — famiglia distinta dai semantic-* legacy, per i nuovi componenti condivisi */
   --color-status-overdue: #B42318;
-  --color-status-inprogress: #B45309;
+  --color-status-inprogress: #A34B08;
   --color-status-reminder: #175CD3;
 
   /* Ombra di sistema v2 — unica, riservata a elementi flottanti (modali, dropdown, toast) */
