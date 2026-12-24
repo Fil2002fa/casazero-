@@ -40,9 +40,12 @@ CREATE INDEX ticket_groups_residence_idx ON public.ticket_groups (residence_id);
 CREATE TABLE public.tickets (
   id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   residence_id     uuid NOT NULL REFERENCES public.residences(id),
-  unit_id          uuid NOT NULL REFERENCES public.units(id),
+  -- nullo solo per un problema delle parti comuni nato da un rapporto tecnico
+  unit_id          uuid REFERENCES public.units(id),
   number           integer NOT NULL CHECK (number > 0),
   created_by       uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  -- senza residente nessuno puo' confermare: la segnalazione risolta e' chiusa
+  has_resident     boolean GENERATED ALWAYS AS (created_by IS NOT NULL) STORED,
   scope            text NOT NULL CHECK (scope IN ('appartamento', 'parti_comuni')),
   place            text NOT NULL CHECK (char_length(place) BETWEEN 1 AND 40),
   description      text NOT NULL CHECK (char_length(btrim(description)) BETWEEN 1 AND 1000),
@@ -50,8 +53,9 @@ CREATE TABLE public.tickets (
                    CHECK (status IN ('nuova', 'in_lavorazione', 'risolta', 'respinta')),
   -- chi la segue: le parti comuni possono passare tra impresa e amministratore
   handler          text NOT NULL DEFAULT 'impresa' CHECK (handler IN ('impresa', 'amministratore')),
-  -- 'telefono' = registrata dall'impresa o dall'amministratore per il residente
-  source           text NOT NULL DEFAULT 'portale' CHECK (source IN ('portale', 'telefono')),
+  -- 'telefono' = registrata dall'impresa o dall'amministratore per il residente;
+  -- 'rapporto' = osservazione letta in un rapporto tecnico e confermata da una persona
+  source           text NOT NULL DEFAULT 'portale' CHECK (source IN ('portale', 'telefono', 'rapporto')),
   group_id         uuid REFERENCES public.ticket_groups(id),
   -- chi interviene, testo libero: i fornitori sono un dato interno dell'impresa
   assignee_name    text CHECK (char_length(assignee_name) BETWEEN 1 AND 80),
@@ -69,6 +73,7 @@ CREATE TABLE public.tickets (
   created_at       timestamptz NOT NULL DEFAULT now(),
   updated_at       timestamptz NOT NULL DEFAULT now(),
   UNIQUE (residence_id, number),
+  CHECK (unit_id IS NOT NULL OR (scope = 'parti_comuni' AND source = 'rapporto')),
   CHECK (handler = 'impresa' OR scope = 'parti_comuni'),
   CHECK (group_id IS NULL OR scope = 'parti_comuni'),
   CHECK ((next_action IS NULL) = (next_action_date IS NULL)),
@@ -170,7 +175,7 @@ CREATE POLICY "ticket_photos: legge chi vede la segnalazione"
 
 -- ---------- scrittura (solo service role) ----------
 CREATE OR REPLACE FUNCTION public.czero_ticket_create(
-  p_unit_id uuid, p_created_by uuid, p_actor_id uuid, p_actor_role public.user_role, p_actor_name text,
+  p_residence_id uuid, p_unit_id uuid, p_created_by uuid, p_actor_id uuid, p_actor_role public.user_role, p_actor_name text,
   p_source text, p_scope text, p_place text, p_description text, p_photos text[]
 ) RETURNS TABLE (ticket_id uuid, ticket_number integer, ticket_handler text, ticket_residence_id uuid)
 LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
@@ -180,8 +185,13 @@ DECLARE
   v_number integer;
   v_handler text := 'impresa';
 BEGIN
-  SELECT u.residence_id INTO v_residence FROM public.units u WHERE u.id = p_unit_id;
-  IF v_residence IS NULL THEN RAISE EXCEPTION 'unita non trovata'; END IF;
+  -- la residenza viene dall'unita'; senza unita' la passa chi chiama
+  IF p_unit_id IS NULL THEN
+    v_residence := p_residence_id;
+  ELSE
+    SELECT u.residence_id INTO v_residence FROM public.units u WHERE u.id = p_unit_id;
+  END IF;
+  IF v_residence IS NULL THEN RAISE EXCEPTION 'residenza non trovata'; END IF;
 
   -- parti comuni: le segue l'amministratore, se la residenza ne ha uno
   IF p_scope = 'parti_comuni' AND EXISTS (
@@ -255,9 +265,9 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.czero_ticket_create(uuid, uuid, uuid, public.user_role, text, text, text, text, text, text[]) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.czero_ticket_create(uuid, uuid, uuid, uuid, public.user_role, text, text, text, text, text, text[]) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.czero_ticket_act(uuid, text, text, text, uuid, public.user_role, text, jsonb) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.czero_ticket_create(uuid, uuid, uuid, public.user_role, text, text, text, text, text, text[]) TO service_role;
+GRANT EXECUTE ON FUNCTION public.czero_ticket_create(uuid, uuid, uuid, uuid, public.user_role, text, text, text, text, text, text[]) TO service_role;
 GRANT EXECUTE ON FUNCTION public.czero_ticket_act(uuid, text, text, text, uuid, public.user_role, text, jsonb) TO service_role;
 GRANT SELECT, INSERT, UPDATE ON public.tickets TO service_role;
 GRANT SELECT, INSERT ON public.ticket_groups, public.ticket_events, public.ticket_photos TO service_role;

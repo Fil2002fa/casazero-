@@ -13,12 +13,13 @@ export type TicketEventType =
   | 'respinta' | 'confermata' | 'riaperta' | 'impianto_indicato'
   | 'incaricato' | 'prossima_azione' | 'passata' | 'collegata' | 'scollegata'
 export type TicketHandler = 'impresa' | 'amministratore'
-export type TicketSource = 'portale' | 'telefono'
+export type TicketSource = 'portale' | 'telefono' | 'rapporto'
 
 export type TicketRow = {
   id: string
   residence_id: string
-  unit_id: string
+  /** Nullo solo per le osservazioni nate da un rapporto tecnico. */
+  unit_id: string | null
   number: number
   scope: TicketScope
   place: string
@@ -35,12 +36,13 @@ export type TicketRow = {
   appointment_time: string | null
   reply: string | null
   confirmed_at: string | null
+  has_resident: boolean
   created_at: string
   updated_at: string
 }
 
 export const TICKET_SELECT =
-  'id, residence_id, unit_id, number, scope, place, description, status, handler, source, group_id, assignee_name, next_action, next_action_date, sistema, appointment_date, appointment_time, reply, confirmed_at, created_at, updated_at'
+  'id, residence_id, unit_id, number, scope, place, description, status, handler, source, group_id, assignee_name, next_action, next_action_date, sistema, appointment_date, appointment_time, reply, confirmed_at, has_resident, created_at, updated_at'
 
 export const TICKET_BUCKET = 'ticket-photos'
 export const TICKET_MAX_PHOTOS = 5
@@ -162,8 +164,8 @@ export function parseStaffAction(action: StaffAction, input: StaffInput, today: 
 }
 
 /** Il residente risponde una volta sola, e solo quando l'impresa dice "risolta". */
-export function awaitsConfirmation(t: Pick<TicketRow, 'status' | 'confirmed_at'>): boolean {
-  return t.status === 'risolta' && t.confirmed_at === null
+export function awaitsConfirmation(t: Pick<TicketRow, 'status' | 'confirmed_at' | 'has_resident'>): boolean {
+  return t.status === 'risolta' && t.confirmed_at === null && t.has_resident
 }
 
 export function isOpenTicket(status: TicketStatus): boolean {
@@ -186,7 +188,7 @@ export type TicketTone = 'new' | 'work' | 'ask' | 'done' | 'off'
 
 /** Stato mostrato. Dice cosa si aspetta, non solo a che punto è. */
 export function ticketStatusView(
-  t: Pick<TicketRow, 'status' | 'confirmed_at' | 'appointment_date'>,
+  t: Pick<TicketRow, 'status' | 'confirmed_at' | 'appointment_date' | 'has_resident'>,
   who: 'residente' | 'impresa',
 ): { label: string; tone: TicketTone } {
   switch (t.status) {
@@ -196,6 +198,7 @@ export function ticketStatusView(
       return { label: t.appointment_date ? 'Appuntamento fissato' : 'In lavorazione', tone: 'work' }
     case 'risolta':
       if (t.confirmed_at) return { label: 'Risolta e confermata', tone: 'done' }
+      if (!t.has_resident) return { label: 'Risolta', tone: 'done' }
       return who === 'residente'
         ? { label: 'Serve la tua conferma', tone: 'ask' }
         : { label: 'Risolta, senza conferma', tone: 'done' }
@@ -255,7 +258,7 @@ export const QUEUE_LABELS: Record<QueueKey, string> = {
   chiuse: 'Chiuse',
 }
 
-type QueueRow = Pick<TicketRow, 'status' | 'confirmed_at' | 'created_at' | 'updated_at' | 'appointment_date' | 'appointment_time' | 'next_action' | 'next_action_date'>
+type QueueRow = Pick<TicketRow, 'status' | 'confirmed_at' | 'has_resident' | 'created_at' | 'updated_at' | 'appointment_date' | 'appointment_time' | 'next_action' | 'next_action_date'>
 
 /** Ogni segnalazione sta in un gruppo solo: contatori ed elenco vengono da qui. */
 export function queueKey(t: QueueRow, today: string): QueueKey {
@@ -320,6 +323,7 @@ export function ticketEventView(e: TicketEventRow): { title: string; detail: str
     return { title, detail: appointmentLabel({ appointment_date: e.payload.data ?? null, appointment_time: e.payload.ora ?? null }) }
   }
   if (e.event_type === 'creata' && e.payload.origine === 'telefono') return { title: 'Registrata da una richiesta a voce', detail: null }
+  if (e.event_type === 'creata' && e.payload.origine === 'rapporto') return { title: 'Nata da un rapporto tecnico', detail: null }
   if (e.event_type === 'incaricato') return { title, detail: e.payload.incaricato ?? null }
   if (e.event_type === 'prossima_azione') {
     return { title, detail: [e.payload.azione, e.payload.data ? `entro il ${formatDateIT(e.payload.data)}` : null].filter(Boolean).join(', ') || null }

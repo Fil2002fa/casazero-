@@ -87,7 +87,7 @@ export async function createTicket(input: { scope: unknown; place: unknown; desc
   }
 
   const { data, error } = await svc.rpc('czero_ticket_create', {
-    p_unit_id: unit.unitId, p_created_by: caller.userId, p_actor_id: caller.userId, p_actor_role: caller.role, p_actor_name: caller.fullName,
+    p_residence_id: null, p_unit_id: unit.unitId, p_created_by: caller.userId, p_actor_id: caller.userId, p_actor_role: caller.role, p_actor_name: caller.fullName,
     p_source: 'portale', p_scope: parsed.draft.scope, p_place: parsed.draft.place, p_description: parsed.draft.description, p_photos: photos,
   })
   const created = (Array.isArray(data) ? data[0] : data) as
@@ -121,12 +121,12 @@ export async function answerTicket(input: { id: unknown; solved: unknown; note: 
 
   const supabase = await createClient()
   const { data, error } = await supabase
-    .from('tickets').select('id, residence_id, unit_id, number, scope, place, status, confirmed_at, handler').eq('id', input.id).maybeSingle()
+    .from('tickets').select('id, residence_id, unit_id, number, scope, place, status, confirmed_at, has_resident, handler').eq('id', input.id).maybeSingle()
   if (error) {
     console.error(`${action}: lettura fallita`, { userId: caller.userId, error })
     return { ok: false, error: 'Non è stato possibile salvare la risposta. Riprova tra poco.' }
   }
-  const t = data as Pick<TicketRow, 'id' | 'residence_id' | 'unit_id' | 'number' | 'scope' | 'place' | 'status' | 'confirmed_at' | 'handler'> | null
+  const t = data as Pick<TicketRow, 'id' | 'residence_id' | 'unit_id' | 'number' | 'scope' | 'place' | 'status' | 'confirmed_at' | 'has_resident' | 'handler'> | null
   if (!t) return { ok: false, error: 'Segnalazione non trovata.' }
   if (!awaitsConfirmation(t)) return { ok: false, error: 'Hai già risposto, oppure lo stato è cambiato. Aggiorna la pagina.' }
 

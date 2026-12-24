@@ -112,7 +112,8 @@ export async function notifyResident(profileId: string | null, notice: TicketNot
 }
 
 /** "Residenza Magnolia · Unità 3", per email ed elenchi. Solo dopo un controllo di accesso. */
-export async function ticketWhere(unitId: string): Promise<string> {
+export async function ticketWhere(unitId: string | null): Promise<string> {
+  if (!unitId) return 'Parti comuni'
   const { data, error } = await createServiceClient().from('units').select('label, residences(name)').eq('id', unitId).maybeSingle()
   if (error) console.error('[tickets] etichetta unità non leggibile', { unitId, error })
   const residence = normalizeEmbed<{ name: string }>(data?.residences)
