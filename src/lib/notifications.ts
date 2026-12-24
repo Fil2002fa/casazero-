@@ -234,3 +234,27 @@ export function emailSollecito(args: {
       Apri la manutenzione →
     </a>`)
 }
+
+/** Il testo di una persona entra nell'HTML di un'email solo passando di qui. */
+export function escapeHtml(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+}
+
+/** Email delle segnalazioni, per impresa e residente. Foto e descrizione restano nel portale. */
+export function emailTicket(args: {
+  heading: string; number: number; title: string; where: string; body: string
+  actionUrl: string; formalNote: boolean
+}) {
+  return emailWrapper(`
+    <h2 style="margin:0 0 12px;color:#20302A;font-size:16px;">${escapeHtml(args.heading)}</h2>
+    <p style="margin:0 0 8px;color:#20302A;font-size:14px;line-height:1.5;">
+      <strong>Segnalazione n. ${args.number} · ${escapeHtml(args.title)}</strong><br>
+      <span style="color:#6B7A74;">${escapeHtml(args.where)}</span>
+    </p>
+    <p style="margin:0 0 20px;color:#6B7A74;font-size:14px;line-height:1.5;white-space:pre-line;">${escapeHtml(args.body)}</p>
+    <a href="${args.actionUrl}"
+       style="display:inline-block;background:#04342C;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-size:14px;">
+      Apri la segnalazione →
+    </a>${args.formalNote ? `
+    <p style="margin:20px 0 0;color:#6B7A74;font-size:12px;line-height:1.5;">La segnalazione nel portale non sostituisce le comunicazioni formali previste dalla legge o dal contratto.</p>` : ''}`)
+}
