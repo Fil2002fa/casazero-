@@ -10,7 +10,7 @@
 // Queste route, a percorso esatto. Manutenzioni, fascicolo e profilo montano
 // la loro barra nella pagina (MaintenanceHeader); la guida e
 // /profilo/dati-personali hanno un header proprio. Una barra sola per route.
-const TOP_BAR_PATHS = new Set(['/', '/documenti', '/segnalazioni', '/chiedi'])
+const TOP_BAR_PATHS = new Set(['/', '/documenti', '/segnalazioni', '/casa', '/cerca'])
 // Anche nuova segnalazione e dettaglio: non hanno una barra loro.
 const TOP_BAR_PREFIX = '/segnalazioni/'
 

@@ -1,7 +1,7 @@
 // ============================================================
 // CasaZero — verifica della barra in alto del residente.
 // Uso:  npm run verify:topbar
-// COSA GARANTISCE: la barra del layout compare solo su /, /documenti, /segnalazioni e /chiedi
+// COSA GARANTISCE: la barra del layout compare solo su /, /documenti, /casa, /cerca e /segnalazioni
 // (anche con slash finale) e mai su fascicolo, profilo, manutenzioni, guida e
 // /profilo/dati-personali; il sottotitolo "residenza · interno" e i testi degli
 // stati degradati (errore, nessuna unità, residenza senza nome).
@@ -25,7 +25,7 @@ function eq(label, got, want) {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}${ok ? '' : ` — got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`}`)
 }
 
-for (const p of ['/', '/documenti', '/documenti/', '/segnalazioni', '/segnalazioni/nuova', '/segnalazioni/abc', '/chiedi']) {
+for (const p of ['/', '/documenti', '/documenti/', '/segnalazioni', '/segnalazioni/nuova', '/segnalazioni/abc', '/casa', '/cerca']) {
   eq(`visibile su ${p}`, T.showsResidentTopBar(p), true)
 }
 for (const p of [

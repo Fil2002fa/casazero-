@@ -53,7 +53,7 @@ export function StaffActions({ target, statuses, today, suppliers = [] }: {
         } else {
           const r = await actOnGroup({ groupId: target.groupId, action, text, date, time })
           if (!r.ok) { setError(r.error); return }
-          showToast('success', r.done === 1 ? 'Aggiornata 1 segnalazione.' : `Aggiornate ${r.done} segnalazioni. Ogni residente ha ricevuto la sua email.`)
+          showToast('success', r.done === 1 ? 'Aggiornata 1 segnalazione.' : `Aggiornate ${r.done} segnalazioni.`)
         }
         show(null)
         router.refresh()

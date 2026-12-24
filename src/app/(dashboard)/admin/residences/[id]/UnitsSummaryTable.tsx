@@ -32,7 +32,7 @@ export function UnitsSummaryTable({ residenceId, rows, readOnly = false }: { res
           <TableRow
             key={r.id}
             clickable={!readOnly}
-            onClick={readOnly ? undefined : () => router.push(`/admin/residences/${residenceId}/units`)}
+            onClick={readOnly ? undefined : () => router.push(`/admin/residences/${residenceId}/units/${r.id}`)}
           >
             <TableCell emphasis>{formatUnitLabel(r.label, r.floor)}</TableCell>
             <TableCell label="Stato">

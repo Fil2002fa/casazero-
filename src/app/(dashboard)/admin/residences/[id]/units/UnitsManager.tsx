@@ -1,7 +1,8 @@
 'use client'
 
+import Link from 'next/link'
 import { useState, useTransition, useMemo } from 'react'
-import { Plus, UserPlus, Check, Pencil, X, Loader2, CalendarCheck } from 'lucide-react'
+import { Plus, UserPlus, Check, Pencil, X, Loader2, CalendarCheck, FileText } from 'lucide-react'
 import { createUnit, createInvite, revokeInvite, updateUnitLabel, createBulkInvites } from './actions'
 import { unitHasNoActiveAccount, unitNotDelivered, unitResidentStatus, type UnitResidentStatus } from '@/lib/unit-utils'
 import { formatUnitLabel } from '@/lib/formatUnitLabel'
@@ -443,6 +444,12 @@ export function UnitsManager({
 
                 {/* Azioni */}
                 <div className="flex flex-wrap gap-2">
+                  <Link
+                    href={`/admin/residences/${residenceId}/units/${unit.id}`}
+                    className="flex items-center gap-1.5 px-3 py-2 border border-border rounded-lg text-xs text-text-primary bg-surface hover:bg-background"
+                  >
+                    <FileText className="w-3.5 h-3.5" /> Apri la scheda
+                  </Link>
                   {/* Consegna prima dell'invito: da non consegnata, registrare la
                       consegna è l'azione principale e viene per prima. */}
                   {notDelivered && (

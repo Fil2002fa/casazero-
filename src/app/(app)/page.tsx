@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import Image from 'next/image'
-import { ArrowRight, BookOpen, Building2, CalendarClock, ChevronRight, FileText, Mail, Phone, Home as HomeIcon, Check } from 'lucide-react'
+import { ArrowRight, BookOpen, House, MessageSquareWarning, Search, Building2, CalendarClock, ChevronRight, FileText, Mail, Phone, Home as HomeIcon, Check } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { requireProfile, getUser } from '@/lib/auth'
 import type { ObligationType } from '@/types/database'
@@ -16,6 +16,7 @@ import { loadResidenceDocumentRows } from '@/lib/document-rows.server'
 import { groupHomeDocuments, homeDocumentTitle, displayDate } from '@/lib/home-documents'
 import { SISTEMA_LABELS } from '@/lib/document-classification'
 import { deliveryChip, fileTypeLabel, residenceInitials, usablePhotoUrl } from '@/lib/home-card'
+import { TICKET_SELECT, awaitsConfirmation, isOpenTicket, nextStep, ticketTitle, type TicketRow } from '@/lib/tickets'
 import styles from './home.module.css'
 import {
   isCountable, isAwaitingDelivery, resolveCompletionMode, formatRelativeDue, todayISO,
@@ -94,7 +95,7 @@ export default async function HomePage() {
     ((rawUrgent ?? []) as unknown as ItemRow[]).some(i => isAwaitingDelivery(i) && resolveCompletionMode(i) === 'residente') &&
     !((rawUrgent ?? []) as unknown as ItemRow[]).some(i => isCountable(i) && resolveCompletionMode(i) === 'residente' && i.next_due_date !== null)
 
-  // Tre letture indipendenti, in parallelo.
+  // Quattro letture indipendenti, in parallelo.
   // Documenti della casa: stesso loader di /documenti, client di sessione (RLS:
   // documenti della mia unità e della residenza). I più recenti per caricamento.
   // Contatto del costruttore: client di sessione, la RLS "builders: members can read
@@ -105,7 +106,7 @@ export default async function HomePage() {
   // unità OR unit_id IS NULL). Vincolo di allineamento: se cambia il filtro qui va
   // cambiato anche in src/app/(app)/fascicolo/page.tsx (query completions). Solo
   // lettura via createClient (RLS), mai service client.
-  const [docsResult, { data: builder }, fascicolo] = await Promise.all([
+  const [docsResult, { data: builder }, fascicolo, ticketsResult] = await Promise.all([
     unit
       ? loadResidenceDocumentRows(supabase, unit.residence_id)
       : Promise.resolve({ docs: [], units: [], error: null }),
@@ -121,7 +122,13 @@ export default async function HomePage() {
           .order('completed_at', { ascending: false })
           .limit(1)
       : Promise.resolve({ count: 0, data: [] }),
+    supabase.from('tickets').select(TICKET_SELECT).in('status', ['nuova', 'in_lavorazione', 'risolta']).is('confirmed_at', null).order('updated_at', { ascending: false }).limit(20),
   ])
+  // Se questa lettura fallisce la Home resta intera: mancano solo le segnalazioni.
+  if (ticketsResult.error) console.error('[home] lettura segnalazioni fallita', { profileId: profile.id, error: ticketsResult.error })
+  const openTickets = ((ticketsResult.data ?? []) as TicketRow[])
+    .filter(t => isOpenTicket(t.status) || awaitsConfirmation(t))
+    .sort((a, b) => Number(awaitsConfirmation(b)) - Number(awaitsConfirmation(a)))
   const docGroups = groupHomeDocuments(docsResult.docs)
   const recentDocs = docGroups.slice(0, 3)
   const fascicoloCount = fascicolo.count ?? 0
@@ -199,6 +206,38 @@ export default async function HomePage() {
         }}
         today={today}
       />
+
+      {/* Azioni: le due cose che si fanno quando serve qualcosa */}
+      <nav className={styles.actions} aria-label="Cosa vuoi fare">
+        <Link href="/segnalazioni/nuova" className={styles.action}><MessageSquareWarning size={20} strokeWidth={1.7} aria-hidden="true" />Segnala un problema</Link>
+        <Link href="/cerca" className={styles.action}><Search size={20} strokeWidth={1.7} aria-hidden="true" />Cerca nella tua casa</Link>
+      </nav>
+
+      {openTickets.length > 0 && (
+        <section aria-label="Le tue segnalazioni">
+          <div className={styles.sectionHeader}>
+            <h2 className={styles.sectionTitle}>Le tue segnalazioni</h2>
+            <span className={styles.sectionCount}>{openTickets.length} {openTickets.length === 1 ? 'aperta' : 'aperte'}</span>
+          </div>
+          <div className={styles.listCard}>
+            {openTickets.slice(0, 3).map(t => {
+              const step = nextStep(t)
+              return (
+                <Link key={t.id} href={`/segnalazioni/${t.id}`} className={styles.listRow}>
+                  <div className={styles.lrBody}>
+                    <div className={styles.lrTitle}>{ticketTitle(t)}</div>
+                    <div className={styles.lrSub}>
+                      {awaitsConfirmation(t) ? 'È tutto a posto? Serve la tua conferma' : step ? `${step.text}, ${formatDateIT(step.date)}` : t.status === 'nuova' ? 'In attesa di risposta' : 'Presa in carico'}
+                    </div>
+                  </div>
+                  <ChevronRight size={16} className={styles.arrow} aria-hidden="true" />
+                </Link>
+              )
+            })}
+            <div className={styles.listFoot}><Link href="/segnalazioni" className={styles.ghostLink}>Tutte le segnalazioni <ArrowRight size={15} aria-hidden="true" /></Link></div>
+          </div>
+        </section>
+      )}
 
       {/* In arrivo: prossime 3 voci dopo quella in evidenza nella card verde */}
       <section aria-label="In arrivo">
@@ -306,8 +345,20 @@ export default async function HomePage() {
         )}
       </section>
 
-      {/* Teaser fascicolo — intero blocco cliccabile, nessun interattivo annidato */}
+      {/* Scheda della casa, impianto per impianto */}
       <div className={styles.listCard} style={{ marginTop: 25 }}>
+        <Link href="/casa" className={styles.listRow} style={{ borderBottom: 0 }}>
+          <div className={styles.symbol} aria-hidden="true"><House size={19} /></div>
+          <div className={styles.lrBody}>
+            <div className={styles.lrTitle}>La mia casa</div>
+            <div className={styles.lrSub}>Impianti, chi li ha fatti, manuali e garanzie</div>
+          </div>
+          <ChevronRight size={16} className={styles.arrow} aria-hidden="true" />
+        </Link>
+      </div>
+
+      {/* Teaser fascicolo — intero blocco cliccabile, nessun interattivo annidato */}
+      <div className={styles.listCard} style={{ marginTop: 10 }}>
         <Link href="/fascicolo" className={styles.listRow} style={{ borderBottom: 0 }}>
           <div className={styles.symbol} aria-hidden="true"><BookOpen size={19} /></div>
           <div className={styles.lrBody}>
