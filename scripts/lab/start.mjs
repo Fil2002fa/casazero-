@@ -1,10 +1,12 @@
-// npm run lab            apre CasaZero sul proprio PC con dati inventati
-// npm run lab -- --nuovo  riparte da zero, cancellando quello che si è provato
+// npm run lab        apre CasaZero sul proprio PC con dati inventati
+// npm run lab:nuovo  riparte da zero, cancellando quello che si è provato
+// Con --dev usa next dev (per chi sta modificando il codice).
 //
 // Niente Supabase, niente database vero, niente email: ogni indirizzo e chiave
 // viene sostituito qui sotto PRIMA di avviare Next, quindi un .env.local con le
 // chiavi vere non conta. Fa eccezione ANTHROPIC_API_KEY: se c'è, l'AI è vera.
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import net from 'node:net'
 import path from 'node:path'
@@ -34,12 +36,19 @@ for (const port of [API, APP]) if (!(await free(port))) { console.error(`\nLa po
 // Le migrazioni sono parte della firma: se cambiano, i dati di prova ripartono.
 const migrations = fs.readdirSync(SQL_DIR).filter(f => f.endsWith('.sql')).sort()
 const signature = migrations.map(f => `${f}:${fs.statSync(path.join(SQL_DIR, f)).size}`).join('\n')
-const fresh = process.argv.includes('--nuovo') || !fs.existsSync(READY) || fs.readFileSync(READY, 'utf8') !== signature
-if (fresh) fs.rmSync(LAB, { recursive: true, force: true })
+let fresh = process.argv.includes('--nuovo') || !fs.existsSync(READY) || fs.readFileSync(READY, 'utf8') !== signature
+const reset = () => { fs.rmSync(DATA, { recursive: true, force: true }); fs.rmSync(FILES, { recursive: true, force: true }); fs.rmSync(READY, { force: true }) }
+if (fresh) reset()
 fs.mkdirSync(FILES, { recursive: true })
 
 console.log(fresh ? '\nPreparo i dati di prova, serve qualche secondo…' : '\nRiapro i dati di prova dell’ultima volta…')
-const db = await PGlite.create({ dataDir: DATA, extensions: { pgcrypto }, parsers: { [types.DATE]: v => v, [types.INT8]: v => Number(v), [types.TIMESTAMPTZ]: v => new Date(v).toISOString() } })
+const open = () => PGlite.create({ dataDir: DATA, extensions: { pgcrypto }, parsers: { [types.DATE]: v => v, [types.INT8]: v => Number(v), [types.TIMESTAMPTZ]: v => new Date(v).toISOString() } })
+let db
+try { db = await open() } catch (e) {
+  // Chiusa male l'ultima volta (PC spento, finestra uccisa): si riparte da capo.
+  console.warn('  I dati dell’ultima volta non si aprono, ricomincio da capo.', e.message)
+  reset(); fs.mkdirSync(FILES, { recursive: true }); fresh = true; db = await open()
+}
 if (fresh) {
   await db.exec(fs.readFileSync(path.join(ROOT, 'scripts/lab/boot.sql'), 'utf8'))
   // Il catalogo iniziale (seed.sql) va dopo la 002, come nella storia del progetto.
@@ -59,15 +68,42 @@ const local = path.join(ROOT, '.env.local')
 const ai = Boolean(process.env.ANTHROPIC_API_KEY?.trim()) || (process.env.ANTHROPIC_API_KEY === undefined && fs.existsSync(local) && /^\s*ANTHROPIC_API_KEY\s*=\s*["']?[^\s"']/m.test(fs.readFileSync(local, 'utf8')))
 const server = await startSupabase({ db, files: FILES, port: API, app: APP_URL, people: PEOPLE, report: REPORT, ai })
 
-const next = spawn(process.execPath, [path.join(ROOT, 'node_modules/next/dist/bin/next'), 'dev', '-p', String(APP), '-H', 'localhost'], {
-  cwd: ROOT, stdio: 'inherit',
-  env: {
-    ...process.env, CZ_LAB: '1', NEXT_TELEMETRY_DISABLED: '1',
-    NEXT_PUBLIC_SUPABASE_URL: API_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY: key('anon'), SUPABASE_SERVICE_ROLE_KEY: key('service_role'),
-    NEXT_PUBLIC_APP_URL: APP_URL, RESEND_API_KEY: '', RESEND_FROM: '', CRON_SECRET: 'prova',
-  },
-})
+const env = {
+  ...process.env, CZ_LAB: '1', NEXT_TELEMETRY_DISABLED: '1',
+  NEXT_PUBLIC_SUPABASE_URL: API_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY: key('anon'), SUPABASE_SERVICE_ROLE_KEY: key('service_role'),
+  NEXT_PUBLIC_APP_URL: APP_URL, RESEND_API_KEY: '', RESEND_FROM: '', CRON_SECRET: 'prova',
+}
+const NEXT = path.join(ROOT, 'node_modules/next/dist/bin/next')
+
+// Si usa la versione compilata: pagine veloci e comportamento uguale a quello vero.
+// Si ricompila solo se il codice è cambiato. Se non riesce, si ripiega su next dev.
+let dev = process.argv.includes('--dev')
+if (!dev) {
+  const hash = crypto.createHash('sha256')
+  const walk = dir => { for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((x, y) => (x.name < y.name ? -1 : 1))) { const f = path.join(dir, e.name); if (e.isDirectory()) walk(f); else hash.update(f).update(fs.readFileSync(f)) } }
+  walk(path.join(ROOT, 'src')); walk(path.join(ROOT, 'public'))
+  for (const f of ['package-lock.json', 'next.config.ts']) hash.update(fs.readFileSync(path.join(ROOT, f)))
+  const code = hash.digest('hex'), BUILT = path.join(ROOT, '.next-lab', 'codice.txt')
+  if (!fs.existsSync(BUILT) || fs.readFileSync(BUILT, 'utf8') !== code) {
+    console.log('\nPreparo l’app. La prima volta ci vogliono uno o due minuti…')
+    const built = spawnSync(process.execPath, [NEXT, 'build', '--no-lint'], { cwd: ROOT, env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+    if (built.status === 0) fs.writeFileSync(BUILT, code)
+    else { console.warn(`\nNon riesco a prepararla nella versione veloce, uso quella lenta: funziona uguale.\n${(built.stderr || built.stdout || '').slice(-1500)}`); dev = true }
+  }
+}
+const next = spawn(process.execPath, [NEXT, dev ? 'dev' : 'start', '-p', String(APP), '-H', 'localhost'], { cwd: ROOT, stdio: 'inherit', env })
 console.log(`\n  Apri nel browser:  ${START_URL}\n  Da lì scegli con chi entrare. AI: ${ai ? 'attiva' : 'spenta'}. Per chiudere: Ctrl+C\n`)
+// Sul PC il browser si apre da solo appena l'app risponde.
+if (process.platform === 'win32' || process.platform === 'darwin') {
+  for (let i = 0; i < 60; i++) {
+    if (await fetch(`${APP_URL}/auth/login`).then(r => r.ok, () => false)) {
+      if (process.platform === 'win32') spawn('cmd', ['/c', 'start', '', START_URL], { stdio: 'ignore', detached: true }).unref()
+      else spawn('open', [START_URL], { stdio: 'ignore', detached: true }).unref()
+      break
+    }
+    await new Promise(r => setTimeout(r, 1000))
+  }
+}
 let closing = false
 async function close(code) { if (closing) return; closing = true; next.kill(); server.close(); await db.close().catch(() => {}); process.exit(code) }
 next.on('exit', code => close(code ?? 0))

@@ -50,13 +50,15 @@ export type DashboardAccount = { fullName: string | null; email: string | null }
 interface Props {
   role: UserRole | string
   account: DashboardAccount
+  /** Numero accanto a Post-vendita / Parti comuni, reso dal server. */
+  todo?: React.ReactNode
 }
 
 // Marchio + voci, scritti una volta e montati in due contenitori: la sidebar
 // fissa da lg in su e il drawer sotto lg. Le due forme non possono divergere.
 // Voci alte 44px nel drawer (touch) e 36px nella sidebar: ciascun contenitore
 // esiste su un solo lato di lg, quindi l'altezza segue lo stesso breakpoint.
-function NavContent({ role, account, onNavigate, brandAction }: Props & {
+function NavContent({ role, account, todo, onNavigate, brandAction }: Props & {
   // Chiude il drawer anche quando la voce punta alla pagina corrente, dove il
   // pathname non cambia.
   onNavigate?: () => void
@@ -99,6 +101,7 @@ function NavContent({ role, account, onNavigate, brandAction }: Props & {
                 >
                   <Icon size={18} strokeWidth={isActive ? 2.2 : 1.6} />
                   <span className="flex-1">{label}</span>
+                  {href === '/admin/segnalazioni' && todo}
                   {badge && (
                     <span className="text-xs font-medium leading-none px-1.5 py-0.5 rounded-full bg-brand-dark/8 text-text-secondary">
                       {badge}
@@ -131,10 +134,10 @@ function NavContent({ role, account, onNavigate, brandAction }: Props & {
 }
 
 // Sidebar fissa: esiste solo da lg in su. Sotto lg la navigazione è MobileNav.
-export default function AdminSidebar({ role, account }: Props) {
+export default function AdminSidebar({ role, account, todo }: Props) {
   return (
     <aside className="hidden lg:flex w-60 flex-shrink-0 flex-col bg-background">
-      <NavContent role={role} account={account} />
+      <NavContent role={role} account={account} todo={todo} />
     </aside>
   )
 }
@@ -147,7 +150,7 @@ export default function AdminSidebar({ role, account }: Props) {
 // la shell imposta inline sul proprio contenitore. Fuori da quel contenitore il
 // marchio perderebbe il colore del costruttore. `fixed` basta: nessun antenato
 // ha transform o contain, quindi il pannello si posiziona sul viewport.
-export function MobileNav({ role, account }: Props) {
+export function MobileNav({ role, account, todo }: Props) {
   const [open, setOpen] = useState(false)
   const close = useCallback(() => setOpen(false), [])
   const panelRef = useRef<HTMLDivElement>(null)
@@ -196,6 +199,7 @@ export function MobileNav({ role, account }: Props) {
             <NavContent
               role={role}
               account={account}
+              todo={todo}
               onNavigate={close}
               brandAction={
                 <button

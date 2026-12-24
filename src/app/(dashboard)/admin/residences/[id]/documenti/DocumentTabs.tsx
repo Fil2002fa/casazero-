@@ -44,7 +44,7 @@ export function DocumentTabs({ value, onChange, counts }: {
   }
 
   return (
-    <div role="tablist" aria-label="Sezioni dei documenti" className="flex gap-1 border-b border-border">
+    <div role="tablist" aria-label="Sezioni dei documenti" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-border">
       {TABS.map((t, i) => {
         const active = t.id === value
         return (
@@ -58,7 +58,7 @@ export function DocumentTabs({ value, onChange, counts }: {
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(t.id)}
             onKeyDown={e => onKeyDown(e, i)}
-            className={`-mb-px px-4 py-2 text-sm font-medium border-b-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-medium rounded-t ${
+            className={`-mb-px shrink-0 whitespace-nowrap px-4 py-2 text-sm font-medium border-b-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-medium rounded-t ${
               active
                 ? 'border-brand-medium text-brand-dark'
                 : 'border-transparent text-text-secondary hover:text-text-primary'

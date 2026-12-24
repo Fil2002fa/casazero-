@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "next dev",
     "lab": "node scripts/lab/start.mjs",
+    "lab:nuovo": "node scripts/lab/start.mjs --nuovo",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",

@@ -271,6 +271,11 @@ export function queueKey(t: QueueRow, today: string): QueueKey {
   return awaitsConfirmation(t) ? 'da_confermare' : 'chiuse'
 }
 
+/** Aspettano una mossa di chi le segue: è il numero accanto alla voce di menu. */
+export function needsStaff(key: QueueKey): boolean {
+  return key === 'in_ritardo' || key === 'da_prendere' || key === 'senza_azione'
+}
+
 /** Perché è in ritardo, in parole. */
 export function lateReason(t: QueueRow, today: string): string | null {
   if (queueKey(t, today) !== 'in_ritardo') return null

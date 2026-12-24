@@ -1,4 +1,6 @@
+import { Suspense } from 'react'
 import AdminSidebar, { MobileNav, type DashboardAccount } from '@/components/AdminSidebar'
+import { TicketTodoCount } from '@/components/TicketTodoCount'
 import { BuilderIdentityBar } from '@/components/BuilderIdentity'
 import { getWhitelabelBrand } from '@/lib/whitelabel'
 import { getUser, requireProfile } from '@/lib/auth'
@@ -18,6 +20,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // "Chi sono" della shell: nome da profiles, email dall'utente di sessione
   // (auth.users), mai da profiles. getUser e' in cache(): nessuna lettura in piu'.
   const account: DashboardAccount = { fullName: profile.full_name, email: user?.email ?? null }
+
+  // In Suspense: il menu si disegna subito, il numero arriva quando è pronto.
+  const todo = <Suspense key="todo" fallback={null}><TicketTodoCount role={role} /></Suspense>
 
   // Due stati soli.
   // Da lg in su: sidebar fissa e <main> che scorre accanto, dentro un contenitore
@@ -39,7 +44,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           che non ha BottomNav. Non aggiunge nodi al DOM: sidebar e main restano
           figli diretti del contenitore flex. */}
       <ToastProvider placement="dashboard">
-        <AdminSidebar role={role} account={account} />
+        <AdminSidebar role={role} account={account} todo={todo} />
 
         <main className="lg:flex-1 lg:overflow-auto">
           {/* Identità costruttore — CasaZero resta il marchio della sidebar (BrandMark).
@@ -52,7 +57,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <BuilderIdentityBar
             name={builderName}
             logoSrc={logoUrl}
-            leading={<MobileNav key="mobile-nav" role={role} account={account} />}
+            leading={<MobileNav key="mobile-nav" role={role} account={account} todo={todo} />}
             className="sticky top-0 z-sticky lg:static lg:z-auto"
           />
 
