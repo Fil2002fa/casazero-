@@ -1,0 +1,33 @@
+/* Cerca: dentro .home, che definisce le variabili di colore. */
+.bar { display: flex; gap: 8px; margin-bottom: 14px; }
+.input { flex: 1; min-width: 0; height: 50px; border: 1px solid #cfdcd3; border-radius: 14px; background: #fff; padding: 0 15px; font: inherit; font-size: 16px; color: var(--ink); appearance: none; }
+.input:focus { outline: 3px solid #a3c9b9; outline-offset: 1px; }
+.go { width: 50px; height: 50px; flex: 0 0 50px; border-radius: 14px; background: var(--petrol); color: #fff; display: grid; place-items: center; }
+.go:disabled { opacity: .55; }
+
+.examples { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.examples button { min-height: 44px; padding: 9px 15px; border-radius: 12px; border: 1px solid #d5dfd7; background: #fff; color: #3b544c; font-size: 13px; font-weight: 650; text-align: left; }
+
+.waiting { display: grid; gap: 9px; margin-top: 18px; }
+.waiting span { height: 64px; border-radius: 15px; background: #e8ede8; animation: attesa 1.3s ease-in-out infinite alternate; }
+.waiting p { margin: 4px 2px 0; font-size: 12px; color: #66786f; }
+@keyframes attesa { to { opacity: .45; } }
+
+.askBox { margin-top: 16px; }
+.answer { margin-top: 16px; border-radius: 18px; border: 1.5px solid var(--petrol); background: #fff; padding: 16px 17px; font-size: 13.5px; line-height: 1.55; }
+.answer p { margin: 0; }
+.answerText { font-size: 15.5px; line-height: 1.55; color: #183d36; }
+.answer ul { list-style: none; margin: 14px 0 10px; padding: 0; display: grid; gap: 8px; }
+.cite { display: block; border-radius: 12px; background: #eef4ef; padding: 10px 13px; font-size: 12px; line-height: 1.5; color: #3b544c; }
+.cite strong { display: block; font-weight: 740; color: var(--petrol); }
+
+.result { display: block; border: 1px solid #e0e7e0; border-radius: 16px; background: #fff; padding: 13px 15px; margin-bottom: 9px; }
+.resultHead { display: flex; align-items: center; gap: 8px; color: var(--petrol); }
+.resultHead svg { flex-shrink: 0; }
+.resultTitle { flex: 1; min-width: 0; font-weight: 750; font-size: 13.5px; line-height: 1.35; color: var(--ink); }
+.page { font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.detail { display: block; font-size: 11.5px; color: #66786f; margin-top: 3px; }
+.text { display: block; margin-top: 8px; font-size: 13px; line-height: 1.55; color: #3d524a; }
+.text mark { background: #d9ecdf; color: #0b4a43; border-radius: 3px; padding: 0 1px; font-weight: 680; }
+.inline { color: var(--petrol); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .waiting span { animation: none; } }
