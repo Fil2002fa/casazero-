@@ -2,6 +2,8 @@ import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // La prova sul PC (npm run lab) ha la sua cartella: le due build non si mescolano.
+  distDir: process.env.CZ_LAB ? '.next-lab' : '.next',
   // pdfjs sul server (lettura dei PDF per rapporti e ricerca): si carica da
   // node_modules, il bundler non deve toccarne il worker.
   serverExternalPackages: ['pdfjs-dist'],

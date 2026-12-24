@@ -7,6 +7,7 @@
   },
   "scripts": {
     "dev": "next dev",
+    "lab": "node scripts/lab/start.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
@@ -22,7 +23,7 @@
     "verify:expected": "node --experimental-strip-types --no-warnings scripts/verify-expected-doc-type.mjs",
     "verify:docreview": "node --experimental-strip-types --no-warnings scripts/verify-document-review.mjs",
     "verify:common": "node --experimental-strip-types --no-warnings scripts/verify-common-documents.mjs",
-    "verify:doctable":"node --experimental-strip-types --no-warnings scripts/verify-document-table.mjs",
+    "verify:doctable": "node --experimental-strip-types --no-warnings scripts/verify-document-table.mjs",
     "verify:contrast": "node scripts/verify-cell-contrast.mjs",
     "verify:unitdocs": "node --experimental-strip-types --no-warnings scripts/verify-unit-documents.mjs",
     "verify:unitmatrix": "node --experimental-strip-types --no-warnings scripts/verify-unit-matrix-view.mjs",
@@ -75,6 +76,7 @@
     "write-excel-file": "^4.1.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/qrcode": "^1.5.6",

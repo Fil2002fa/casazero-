@@ -8,6 +8,8 @@ coverage/
 
 # next.js
 .next/
+.next-lab/
+.lab/
 out/
 
 # production
