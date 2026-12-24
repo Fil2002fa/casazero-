@@ -1,4 +1,5 @@
 import { formatFrequency } from './formatFrequency'
+import { formatDateIT } from './formatDate'
 import type { UserRole } from '@/types/database'
 
 export interface EmailPayload {
@@ -138,11 +139,23 @@ export function emailMaintenanceDue(title: string, mode: 'residente' | 'amminist
   return emailWrapper(`
     <h2 style="margin:0 0 12px;color:#20302A;font-size:16px;">${heading}</h2>
     <p style="margin:0 0 20px;color:#6B7A74;font-size:14px;line-height:1.5;">
-      <strong style="color:${color};">${title}</strong> è scaduta il <strong>${dueDate}</strong>.
+      <strong style="color:${color};">${title}</strong> è scaduta il <strong>${formatDateIT(dueDate)}</strong>.
     </p>
     <a href="${actionUrl}"
        style="display:inline-block;background:#04342C;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-size:14px;">
       Vai alle manutenzioni →
+    </a>`)
+}
+
+export function emailMaintenanceUpcoming(title: string, dueDate: string, actionUrl: string) {
+  return emailWrapper(`
+    <h2 style="margin:0 0 12px;color:#20302A;font-size:16px;">Manutenzione condominiale in arrivo</h2>
+    <p style="margin:0 0 20px;color:#6B7A74;font-size:14px;line-height:1.5;">
+      <strong style="color:#854F0B;">${title}</strong> scade il <strong>${formatDateIT(dueDate)}</strong>. Puoi già prenderla in carico.
+    </p>
+    <a href="${actionUrl}"
+       style="display:inline-block;background:#04342C;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-size:14px;">
+      Apri la manutenzione →
     </a>`)
 }
 
@@ -164,7 +177,7 @@ export function emailMaintenanceReminder(title: string, dueDate: string, actionU
   return emailWrapper(`
     <h2 style="margin:0 0 12px;color:#20302A;font-size:16px;">Promemoria manutenzione non eseguita</h2>
     <p style="margin:0 0 20px;color:#6B7A74;font-size:14px;line-height:1.5;">
-      <strong>${title}</strong> è scaduta il <strong>${dueDate}</strong> e non è ancora stata completata.
+      <strong>${title}</strong> è scaduta il <strong>${formatDateIT(dueDate)}</strong> e non è ancora stata completata.
     </p>
     <a href="${actionUrl}"
        style="display:inline-block;background:#04342C;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-size:14px;">
@@ -214,7 +227,7 @@ export function emailSollecito(args: {
       <strong style="color:#20302A;">${args.title}</strong>${tipo}
     </p>
     <p style="margin:0 0 20px;color:#6B7A74;font-size:14px;line-height:1.5;">
-      ${where} — scadenza del <strong>${args.dueDate}</strong>, non ancora eseguita.
+      ${where} — scadenza del <strong>${formatDateIT(args.dueDate)}</strong>, non ancora eseguita.
     </p>
     <a href="${args.actionUrl}"
        style="display:inline-block;background:#04342C;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-size:14px;">

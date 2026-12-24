@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js'
 import {
   sendEmail,
   emailMaintenanceDue,
+  emailMaintenanceUpcoming,
   emailMaintenanceReminder,
   emailPromemoriaDue,
   maintenanceItemUrl,
@@ -11,6 +12,7 @@ import {
 import { getItemLinkRoles, linkRoleFor } from '@/lib/notification-recipients'
 import { nextDueFrom } from '@/lib/maintenance-due'
 import { todayISO } from '@/lib/maintenance-status'
+import { addDaysISO, SOON_WINDOW_DAYS } from '@/lib/maintenance-list'
 import { claimNotification } from '@/lib/notification-dedup'
 import type { CompletionMode } from '@/types/database'
 
@@ -31,6 +33,7 @@ type ItemRow = {
     completion_mode: CompletionMode | null
     frequency_months: number
     scope: string
+    is_active: boolean
   } | null
 }
 
@@ -61,15 +64,16 @@ export async function GET(req: NextRequest) {
   const today = todayISO()
   const results = { processed: 0, notified: 0, errors: 0 }
 
-  // Tutti gli item attivi con scadenza passata o presente
+  // Voci attive scadute, in scadenza oggi o entro la finestra di preavviso
+  const soonLimit = addDaysISO(today, SOON_WINDOW_DAYS)
   const { data: items, error } = await supabase
     .from('maintenance_items')
     .select(`
       id, status, next_due_date, unit_id, residence_id, completion_mode, frequency_months,
-      maintenance_templates(title, completion_mode, frequency_months, scope)
+      maintenance_templates(title, completion_mode, frequency_months, scope, is_active)
     `)
     .or('status.eq.in_attesa,status.eq.scaduta,status.eq.in_corso')
-    .lte('next_due_date', today)
+    .lte('next_due_date', soonLimit)
     .eq('activation_status', 'inclusa')
 
   if (error) {
@@ -79,7 +83,8 @@ export async function GET(req: NextRequest) {
 
   for (const item of (items ?? []) as unknown as ItemRow[]) {
     const tpl = item.maintenance_templates
-    if (!tpl) continue
+    // Template ritirato dal catalogo: nessuna schermata lo mostra, niente email.
+    if (!tpl || !tpl.is_active) continue
 
     // Modalità voce ?? template, come resolveCompletionMode: mai dalla
     // colonna legacy priority. I tipi di notifica (n1_due, n2_due, ...) restano
@@ -94,6 +99,17 @@ export async function GET(req: NextRequest) {
     const dueDate = item.next_due_date ?? today
 
     try {
+      // Non ancora in scadenza: solo il preavviso all'amministratore, una volta
+      // per scadenza (la chiave per destinatario sta in notifications).
+      if (dueDate > today) {
+        if (mode !== 'amministratore' || item.status !== 'in_attesa') continue
+        const sent = await notifyResidenceAdmins(supabase, item.residence_id, item.id, 'n3_upcoming', tpl.title, dueDate, actionUrl => ({
+          subject: `In scadenza: "${tpl.title}"`,
+          html: emailMaintenanceUpcoming(tpl.title, dueDate, actionUrl),
+        }))
+        if (sent) results.notified++
+        continue
+      }
       results.processed++
 
       if (mode === 'promemoria') {
@@ -268,7 +284,18 @@ async function notifyResidenceAdmins(
   // Ruolo di ripiego 'admin': chi è in admin_assignments è un admin.
   const roles = await getItemLinkRoles(supabase, (assignments ?? []).map((a: { profile_id: string }) => a.profile_id), residenceId)
 
+  let sent = 0
   for (const a of assignments ?? []) {
+    if (type === 'n3_upcoming') {
+      const { count } = await supabase
+        .from('notifications')
+        .select('id', { count: 'exact', head: true })
+        .eq('type', type)
+        .eq('profile_id', a.profile_id)
+        .filter('payload->>item_id', 'eq', itemId)
+        .filter('payload->>due_date', 'eq', dueDate)
+      if (count) continue
+    }
     const fresh = await claimNotification(supabase, {
       profile_id: a.profile_id,
       type,
@@ -277,10 +304,12 @@ async function notifyResidenceAdmins(
       status: 'pending',
     }, `${type}:${itemId}:${a.profile_id}:${type.endsWith('_reminder') ? todayISO() : dueDate}`)
     if (!fresh) continue
+    sent++
     const email = await getEmailForProfile(supabase, a.profile_id)
     if (email) {
       const actionUrl = maintenanceItemUrl(APP_URL, linkRoleFor(roles, a.profile_id, 'admin'), itemId)
       await sendEmail({ to: email, ...buildContent(actionUrl) })
     }
   }
+  return sent
 }
