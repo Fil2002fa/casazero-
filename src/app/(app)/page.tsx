@@ -11,6 +11,7 @@ import { pluralize } from '@/lib/pluralize'
 import { HomeRiepilogo } from './HomeRiepilogo'
 import { buildGreeting } from '@/lib/greeting'
 import { summarizeHome, upcomingItems } from '@/lib/home-summary'
+import { getActiveMembership } from '@/lib/resident-unit'
 import { loadResidenceDocumentRows } from '@/lib/document-rows.server'
 import { groupHomeDocuments, homeDocumentTitle, displayDate } from '@/lib/home-documents'
 import { SISTEMA_LABELS } from '@/lib/document-classification'
@@ -54,38 +55,31 @@ export default async function HomePage() {
 
   const today = todayISO()
 
-  // In parallelo (indipendenti tra loro, scopate da RLS): membership e voci del piano.
-  const [
-    { data: membership },
-    { data: rawUrgent },
-  ] = await Promise.all([
-    supabase
-      .from('unit_members')
-      .select('unit_id, units(id, label, delivery_date, residence_id, residences(name, photo_url, address))')
-      .eq('profile_id', profile.id)
-      .is('ended_at', null)
-      .maybeSingle(),
-    // Voci del piano (card verde e In arrivo): si scarta in SQL solo ciò che non può mai esserlo
-    // (completata, esclusa dal piano) e si deriva lo stato in JS con
-    // isOverdueLive/isInCorso. Filtrare su status IN ('scaduta','in_corso')
-    // qui darebbe un conteggio stale: quel campo lo avanza solo il cron.
-    supabase
-      .from('maintenance_items')
-      .select(`
-        id, unit_id, ${LIVE_STATUS_FIELDS}, obligation_type, frequency_months,
-        maintenance_templates!inner(${LIVE_STATUS_TEMPLATE_FIELDS}, title, category, scope, obligation_type, frequency_months)
-      `)
-      .neq('status', 'completata')
-      .eq('activation_status', 'inclusa')
-      .order('next_due_date', { ascending: true, nullsFirst: false }),
-  ])
-
+  const { data: membership } = await getActiveMembership(profile.id)
   const unit = membership?.units as unknown as {
     id: string; label: string; delivery_date: string | null; residence_id: string
     residences: { name: string; photo_url: string | null; address: string | null } | null
   } | null
 
-  // Conteggi come in /manutenzioni: solo le voci dell'appartamento, non le parti comuni.
+  // Perimetro esplicito (mia unità + parti comuni), oltre alla RLS.
+    // Voci del piano (card verde e In arrivo): si scarta in SQL solo ciò che non può mai esserlo
+    // (completata, esclusa dal piano) e si deriva lo stato in JS con
+    // isOverdueLive/isInCorso. Filtrare su status IN ('scaduta','in_corso')
+    // qui darebbe un conteggio stale: quel campo lo avanza solo il cron.
+  const { data: rawUrgent } = unit
+    ? await supabase
+      .from('maintenance_items')
+      .select(`
+        id, unit_id, ${LIVE_STATUS_FIELDS}, obligation_type, frequency_months,
+        maintenance_templates!inner(${LIVE_STATUS_TEMPLATE_FIELDS}, title, category, scope, obligation_type, frequency_months)
+      `)
+      .eq('residence_id', unit.residence_id)
+      .or(`unit_id.eq.${unit.id},unit_id.is.null`)
+      .neq('status', 'completata')
+      .eq('activation_status', 'inclusa')
+      .order('next_due_date', { ascending: true, nullsFirst: false })
+    : { data: [] }
+
   const summary = summarizeHome(((rawUrgent ?? []) as unknown as ItemRow[]).filter(i => i.unit_id !== null), today)
   const upcoming = upcomingItems((rawUrgent ?? []) as unknown as ItemRow[], today, summary.top?.item.id ?? null)
 

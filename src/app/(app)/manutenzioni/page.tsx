@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { createClient } from '@/lib/supabase/server'
 import { requireProfile } from '@/lib/auth'
 import { redirect } from 'next/navigation'
+import { getActiveMembership } from '@/lib/resident-unit'
 import {
   isCountable, isAwaitingDelivery, resolveCompletionMode, resolveFrequencyMonths,
   resolveObligationType, resolveLiveStatus, todayISO,
@@ -37,24 +38,23 @@ export default async function ManutenzioniPage() {
 
   const supabase = await createClient()
 
-  // In parallelo: la query items è scopata da RLS, non dipende dalla membership
-  const [{ data: membership, error: membershipError }, { data: rawItems, error: itemsError }] = await Promise.all([
-    supabase
-      .from('unit_members')
-      .select('unit_id, units(residence_id, label, residences(name))')
-      .eq('profile_id', profile.id)
-      .is('ended_at', null)
-      .maybeSingle(),
-    supabase
+  // Prima la membership (già letta dal layout, in cache), poi le voci col perimetro esplicito.
+  const { data: membership, error: membershipError } = await getActiveMembership(profile.id)
+  const scope = membership?.units as unknown as { residence_id: string } | null
+
+  const { data: rawItems, error: itemsError } = membership && scope
+    ? await supabase
       .from('maintenance_items')
       .select(`
         id, status, next_due_date, unit_id, residence_id, completion_mode, activation_status, frequency_months, obligation_type,
         maintenance_templates!inner(title, category, completion_mode, is_active, scope, frequency_months, obligation_type)
       `)
+      .eq('residence_id', scope.residence_id)
+      .or(`unit_id.eq.${membership.unit_id},unit_id.is.null`)
       .neq('status', 'completata')
       .eq('activation_status', 'inclusa')
-      .order('next_due_date', { ascending: true, nullsFirst: false }),
-  ])
+      .order('next_due_date', { ascending: true, nullsFirst: false })
+    : { data: [], error: null }
 
   if (membershipError || itemsError) {
     console.error('[manutenzioni] Errore caricamento lista', { membershipError, itemsError })

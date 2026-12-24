@@ -1,26 +1,28 @@
 /**
- * Residenza e unità attiva del residente, per la barra in alto (ResidentTopBar).
- * Una sola lettura per richiesta (cache), col client di sessione: la policy
- * "unit_members: il membro legge i propri" limita già alle righe dell'utente.
- *
- * `error` non viene scartato: un fallimento tecnico è un esito distinto da
- * "nessuna unità associata" (bug class in CLAUDE.md). Con DUE membership attive
- * maybeSingle() fallisce: finisce nello stato 'error', come nelle pagine che
- * leggono la membership allo stesso modo.
+ * Membership attiva e sottotitolo della barra in alto del residente, col client
+ * di sessione (RLS). `error` non viene scartato: un fallimento tecnico è un esito
+ * distinto da "nessuna unità associata" (bug class in CLAUDE.md).
  */
 import { cache } from 'react'
 import { createClient } from '@/lib/supabase/server'
 import { formatUnitLabel } from '@/lib/formatUnitLabel'
 import { topBarSubtitle, type TopBarSubtitleInput } from '@/lib/resident-top-bar'
 
-export const getResidentTopBarSubtitle = cache(async (profileId: string): Promise<string> => {
+/** Membership attiva del residente, una sola lettura per richiesta. Se sono più di una vale la più recente. */
+export const getActiveMembership = cache(async (profileId: string) => {
   const supabase = await createClient()
-  const { data, error } = await supabase
+  return supabase
     .from('unit_members')
-    .select('units(label, residences(name))')
+    .select('unit_id, units(id, label, delivery_date, residence_id, residences(name, photo_url, address))')
     .eq('profile_id', profileId)
     .is('ended_at', null)
+    .order('started_at', { ascending: false })
+    .limit(1)
     .maybeSingle()
+})
+
+export const getResidentTopBarSubtitle = cache(async (profileId: string): Promise<string> => {
+  const { data, error } = await getActiveMembership(profileId)
 
   if (error) {
     console.error('[resident-top-bar] lettura membership fallita', { profileId, code: error.code, message: error.message })
