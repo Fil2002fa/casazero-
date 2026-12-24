@@ -31,7 +31,7 @@ export async function checkInviteForUser(token: string, userId: string): Promise
 
   const { data: invite, error: inviteError } = await admin
     .from('invites')
-    .select('id, unit_id, residence_id, role, expires_at, units(label, residence_id, residences(name, builder_id)), residences(name)')
+    .select('id, unit_id, residence_id, role, expires_at, units(label, residence_id, residences(name, builder_id)), residences(name, builder_id)')
     .eq('token', token.trim())
     .is('used_at', null)
     .maybeSingle()
@@ -69,7 +69,7 @@ export async function checkInviteForUser(token: string, userId: string): Promise
     residence_id: string
     residences: { name: string; builder_id: string } | null
   } | null
-  const directResidence = invite.residences as unknown as { name: string } | null
+  const directResidence = invite.residences as unknown as { name: string; builder_id: string } | null
 
   // Con unit_id e residence_id entrambi presenti devono coincidere: sotto, builder e
   // residenza si risolvono dall'unità, e un invito forgiato con la residenza di un
@@ -85,7 +85,8 @@ export async function checkInviteForUser(token: string, userId: string): Promise
       inviteId: invite.id,
       unitId: invite.unit_id,
       role: invite.role,
-      builderId: unitData?.residences?.builder_id ?? null,
+      // L'invito amministratore non ha unità: il builder viene dalla residenza.
+      builderId: unitData?.residences?.builder_id ?? directResidence?.builder_id ?? null,
       residenceId: unitData?.residence_id ?? invite.residence_id,
       residenceName: unitData?.residences?.name ?? directResidence?.name ?? null,
       unitLabel: unitData?.label ?? null,
@@ -97,9 +98,22 @@ export async function checkInviteForUser(token: string, userId: string): Promise
 export async function activateInvite(context: AcceptContext, userId: string): Promise<{ error: string } | null> {
   const admin = createServiceClient()
 
+  // Un account di gestione che ha già un builder lo tiene: un invito su una
+  // residenza di un altro builder non lo sposta.
+  let keepBuilder = false
+  if (context.role === 'admin') {
+    const { data: current, error: currentError } = await admin
+      .from('profiles').select('builder_id').eq('id', userId).maybeSingle()
+    if (currentError) {
+      console.error('accept: errore lettura builder', currentError)
+      return { error: ACTIVATION_ERROR }
+    }
+    keepBuilder = Boolean(current?.builder_id)
+  }
+
   const { error: profileUpdateError } = await admin.from('profiles').update({
     role: context.role,
-    ...(context.builderId ? { builder_id: context.builderId } : {}),
+    ...(context.builderId && !keepBuilder ? { builder_id: context.builderId } : {}),
   }).eq('id', userId)
 
   if (profileUpdateError) {
