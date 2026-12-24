@@ -104,7 +104,7 @@ function TakeChargeAction({ itemId }: { itemId: string }) {
       onClick={e => e.stopPropagation()}
       onKeyDown={e => e.stopPropagation()}
     >
-      <Button variant="secondary" size="table" onClick={handleClick} disabled={isPending}>
+      <Button variant="secondary" size="table" className="whitespace-nowrap" onClick={handleClick} disabled={isPending}>
         {isPending ? 'Caricamento…' : 'Prendi in carico'}
       </Button>
       {error && <p className="text-xs text-status-overdue">{error}</p>}

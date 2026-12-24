@@ -2,7 +2,7 @@ import type { MaintenanceStatus, ObligationType } from '@/types/database'
 import { formatFrequency } from '@/lib/formatFrequency'
 import { cn } from '@/lib/cn'
 
-export const PILL_BASE = 'inline-flex items-center rounded-full h-[22px] px-2.5 text-xs font-medium'
+export const PILL_BASE = 'inline-flex items-center whitespace-nowrap rounded-full h-[22px] px-2.5 text-xs font-medium'
 
 const STATUS_STYLES: Record<MaintenanceStatus, string> = {
   scaduta:    'bg-status-overdue/8 text-status-overdue',
@@ -66,7 +66,7 @@ export function TypeBadge({ obligationType, className }: TypeBadgeProps) {
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-full h-[22px] px-2.5 text-xs font-medium border bg-transparent',
+        'inline-flex items-center whitespace-nowrap rounded-full h-[22px] px-2.5 text-xs font-medium border bg-transparent',
         isLegal ? 'border-brand-dark/25 text-brand-dark' : 'border-border text-neutral-600',
         className
       )}
