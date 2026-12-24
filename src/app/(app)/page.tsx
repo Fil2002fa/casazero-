@@ -25,6 +25,7 @@ import {
 // stato mostrato deriva da next_due_date, mai dal campo status salvato.
 type ItemRow = LiveStatusItem & {
   id: string
+  unit_id: string | null
   obligation_type: ObligationType | null
   frequency_months: number | null
   maintenance_templates:
@@ -71,7 +72,7 @@ export default async function HomePage() {
     supabase
       .from('maintenance_items')
       .select(`
-        id, ${LIVE_STATUS_FIELDS}, obligation_type, frequency_months,
+        id, unit_id, ${LIVE_STATUS_FIELDS}, obligation_type, frequency_months,
         maintenance_templates!inner(${LIVE_STATUS_TEMPLATE_FIELDS}, title, category, scope, obligation_type, frequency_months)
       `)
       .neq('status', 'completata')
@@ -84,7 +85,8 @@ export default async function HomePage() {
     residences: { name: string; photo_url: string | null; address: string | null } | null
   } | null
 
-  const summary = summarizeHome((rawUrgent ?? []) as unknown as ItemRow[], today)
+  // Conteggi come in /manutenzioni: solo le voci dell'appartamento, non le parti comuni.
+  const summary = summarizeHome(((rawUrgent ?? []) as unknown as ItemRow[]).filter(i => i.unit_id !== null), today)
   const upcoming = upcomingItems((rawUrgent ?? []) as unknown as ItemRow[], today, summary.top?.item.id ?? null)
 
   // Voci il cui piano non è partito: la data di consegna non è registrata.
