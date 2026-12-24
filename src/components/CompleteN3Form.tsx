@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useRef, useState, useTransition } from 'react'
+import { useId, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { CircleCheck, Eye, FileText, Loader2, ScanText, TriangleAlert } from 'lucide-react'
 import { completeN3 } from '@/app/(dashboard)/admin/manutenzioni/actions'
@@ -11,6 +11,7 @@ import { useToast } from '@/components/ui/Toast'
 import { formatDateIT } from '@/lib/formatDate'
 import { REPORT_MAX_BYTES, reportNotes, reportWarnings, type ReportField, type ReportReading } from '@/lib/report-reading'
 import { dayIT } from '@/lib/tickets'
+import { useSafeTransition } from '@/lib/use-safe-transition'
 
 /** Da dove viene un dato proposto: pagina e frase, e se la frase è stata ritrovata nel documento. */
 function Source({ field }: { field: Pick<ReportField, 'check' | 'page' | 'quote'> }) {
@@ -45,7 +46,7 @@ export function CompleteN3Form({ itemId, residenceId, onDone }: { itemId: string
   const [isReading, setIsReading] = useState(false)
   const [readError, setReadError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [isPending, startTransition] = useTransition()
+  const [isPending, startTransition] = useSafeTransition()
   // Se cambia il file mentre si legge, la risposta vecchia non deve riempire i campi.
   const readId = useRef(0)
 

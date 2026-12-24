@@ -1,7 +1,8 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useState } from 'react'
 import { TICKET_MAX_TEXT } from '@/lib/tickets'
+import { useSafeTransition } from '@/lib/use-safe-transition'
 import { answerTicket } from '../actions'
 import styles from '../segnalazioni.module.css'
 
@@ -9,7 +10,7 @@ export function AnswerForm({ id, reply }: { id: string; reply: string | null }) 
   const [reopening, setReopening] = useState(false)
   const [note, setNote] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [isPending, startTransition] = useTransition()
+  const [isPending, startTransition] = useSafeTransition()
 
   function answer(solved: boolean) {
     setError(null)

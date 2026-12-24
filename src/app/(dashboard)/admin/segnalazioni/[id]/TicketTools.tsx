@@ -1,19 +1,20 @@
 'use client'
 
 import Link from 'next/link'
-import { useState, useTransition } from 'react'
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/Button'
 import { Input, Label, Select, FieldHelp } from '@/components/ui/Input'
 import { useToast } from '@/components/ui/Toast'
 import { SISTEMI, SISTEMA_LABELS } from '@/lib/document-classification'
+import { useSafeTransition } from '@/lib/use-safe-transition'
 import { groupTickets, handOverTicket, setTicketSistema, ungroupTicket } from '../actions'
 
 function useRun() {
   const router = useRouter()
   const { showToast } = useToast()
   const [error, setError] = useState<string | null>(null)
-  const [isPending, startTransition] = useTransition()
+  const [isPending, startTransition] = useSafeTransition()
   function run(fn: () => Promise<{ ok: true } | { ok: false; error: string }>, done: string) {
     setError(null)
     startTransition(async () => {

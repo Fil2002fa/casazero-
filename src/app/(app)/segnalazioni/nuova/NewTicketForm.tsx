@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, useTransition } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Camera, TriangleAlert, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
@@ -9,6 +9,7 @@ import {
   TICKET_BUCKET, TICKET_MAX_PHOTOS, TICKET_MAX_PHOTO_BYTES, TICKET_MAX_TEXT, TICKET_PLACES, TICKET_SCOPE_LABELS,
   parseTicketDraft, type TicketScope,
 } from '@/lib/tickets'
+import { useSafeTransition } from '@/lib/use-safe-transition'
 import { createTicket, createTicketPhotoUrls } from '../actions'
 import styles from '../segnalazioni.module.css'
 
@@ -23,7 +24,7 @@ export function NewTicketForm() {
   const [preparing, setPreparing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [progress, setProgress] = useState<string | null>(null)
-  const [isPending, startTransition] = useTransition()
+  const [isPending, startTransition] = useSafeTransition()
   const errorRef = useRef<HTMLParagraphElement>(null)
   const photosRef = useRef<Photo[]>([])
   photosRef.current = photos
