@@ -227,8 +227,10 @@ export function formatRelativeDue(dueISO: string, today: string = todayISO()): s
   const now = new Date(`${today}T00:00:00`)
   const days = Math.round((due.getTime() - now.getTime()) / 86_400_000)
   const abs = due.toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' })
+  // Data gia passata (es. voce presa in carico in ritardo): mai "oggi".
+  if (days < 0) return `prevista il ${abs}`
   let rel: string
-  if (days <= 0) rel = 'oggi'
+  if (days === 0) rel = 'oggi'
   else if (days === 1) rel = 'domani'
   else if (days < 30) rel = `tra ${pluralize(days, 'giorno', 'giorni')}`
   else rel = `tra ${pluralize(Math.round(days / 30), 'mese', 'mesi')}`
