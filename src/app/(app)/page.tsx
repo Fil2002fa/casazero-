@@ -296,7 +296,7 @@ export default async function HomePage() {
             </div>
             <div className={styles.ccActions}>
               {builder.contact_phone && (
-                <a href={`tel:${builder.contact_phone.replace(/[^d+]/g, '')}`} className={styles.iconBtn} aria-label={`Chiama ${builder.name}`}><Phone size={16} aria-hidden="true" /></a>
+                <a href={`tel:${builder.contact_phone.replace(/[^\d+]/g, '')}`} className={styles.iconBtn} aria-label={`Chiama ${builder.name}`}><Phone size={16} aria-hidden="true" /></a>
               )}
               {builder.contact_email && (
                 <a href={`mailto:${builder.contact_email}`} className={styles.iconBtn} aria-label={`Scrivi a ${builder.name}`}><Mail size={16} aria-hidden="true" /></a>
