@@ -359,12 +359,8 @@ export default async function ResidenceDetailPage({ params }: { params: Params }
     { href: `/admin/residences/${id}/attivita`,     icon: Activity,  label: 'Attività',       sub: lastEventLabel },
   ].filter(porta => canManage || !porta.managerOnly)
 
-  // Il costruttore arriva dall'elenco residenze; l'amministratore dalla sua
-  // vista trasversale Attività (/admin/manutenzioni), che è la sua home. Il
-  // nome del ritorno è il titolo della pagina di destinazione.
-  const back = canManage
-    ? { href: '/admin/residences', label: 'Residenze' }
-    : { href: '/admin/manutenzioni', label: 'Attività' }
+  // Entrambi i ruoli arrivano qui dall'elenco Residenze della sidebar.
+  const back = { href: '/admin/residences', label: 'Residenze' }
 
   return (
     <>
