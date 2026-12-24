@@ -5,7 +5,7 @@ import { ChevronRight } from 'lucide-react'
 import { requireRole } from '@/lib/auth'
 import { createServiceClient } from '@/lib/supabase/admin'
 import {
-  overdueLive, todayISO,
+  overdueLive, resolveCompletionMode, todayISO,
   LIVE_STATUS_FIELDS, LIVE_STATUS_TEMPLATE_FIELDS,
   type LiveStatusItem,
 } from '@/lib/maintenance-status'
@@ -67,6 +67,7 @@ async function loadAdmins(builderId: string): Promise<AdminSummary[]> {
     .neq('status', 'completata')
     .lt('next_due_date', today)
   const overdueItems = overdueLive((overdueRaw ?? []) as unknown as OverdueRaw[], today)
+    .filter(i => resolveCompletionMode(i) === 'amministratore')
 
   const overdueByResidence: Record<string, number> = {}
   for (const item of overdueItems) {

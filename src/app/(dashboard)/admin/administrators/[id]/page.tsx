@@ -11,7 +11,7 @@ import { createClient } from '@/lib/supabase/server'
 import { checkAdminInScope } from '@/lib/admin-scope'
 import { createServiceClient } from '@/lib/supabase/admin'
 import {
-  overdueLive, todayISO,
+  overdueLive, resolveCompletionMode, todayISO,
   LIVE_STATUS_FIELDS, LIVE_STATUS_TEMPLATE_FIELDS,
   type LiveStatusItem,
 } from '@/lib/maintenance-status'
@@ -111,6 +111,7 @@ export default async function AdminDetailPage({ params }: { params: Params }) {
     .lt('next_due_date', today)
     .order('next_due_date', { ascending: true })
   const allOverdue = overdueLive((overdueRaw ?? []) as unknown as OverdueRaw[], today)
+    .filter(i => resolveCompletionMode(i) === 'amministratore')
 
   // Unità per residenza
   const { data: units } = await svc
