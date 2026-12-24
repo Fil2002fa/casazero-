@@ -1,12 +1,11 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { useId, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/Button'
 import { Input, Label, Textarea, FieldHelp } from '@/components/ui/Input'
 import { useToast } from '@/components/ui/Toast'
 import { canStaffDo, type StaffAction, type TicketStatus } from '@/lib/tickets'
-import { useSafeTransition } from '@/lib/use-safe-transition'
 import { actOnGroup, actOnTicket } from './actions'
 
 type Target = { ticketId: string } | { groupId: string }
@@ -36,7 +35,7 @@ export function StaffActions({ target, statuses, today, suppliers = [], withResi
   const [date, setDate] = useState('')
   const [time, setTime] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [isPending, startTransition] = useSafeTransition()
+  const [isPending, startTransition] = useTransition()
   const fid = useId()
 
   const can = (a: StaffAction) => statuses.some(s => canStaffDo(a, s))

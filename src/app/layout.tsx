@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import { Inter, Source_Serif_4 } from 'next/font/google'
 import './globals.css'
 import PwaInit from '@/components/PwaInit'
+import RenderNudge from '@/components/RenderNudge'
 import { ToastProvider } from '@/components/ui/Toast'
 
 const inter = Inter({
@@ -44,6 +45,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="it" className={`${inter.variable} ${sourceSerif.variable}`}>
       <body className="bg-background font-sans antialiased">
         <PwaInit />
+        <RenderNudge />
         <ToastProvider>{children}</ToastProvider>
       </body>
     </html>

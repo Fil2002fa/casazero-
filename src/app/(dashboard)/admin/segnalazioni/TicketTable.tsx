@@ -1,7 +1,6 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useSafeTransition } from '@/lib/use-safe-transition'
 import { Table, TableHeader, TableHead, TableBody, TableRow, TableCell } from '@/components/ui/Table'
 import { cn } from '@/lib/cn'
 import type { QueueKey, TicketRow } from '@/lib/tickets'
@@ -23,8 +22,6 @@ export type TicketTableRow = {
 
 export function TicketTable({ rows }: { rows: TicketTableRow[] }) {
   const router = useRouter()
-  const [, startTransition] = useSafeTransition()
-  const open = (id: string) => startTransition(() => router.push(`/admin/segnalazioni/${id}`))
   return (
     <Table stack="xl">
       <TableHeader>
@@ -36,7 +33,7 @@ export function TicketTable({ rows }: { rows: TicketTableRow[] }) {
       </TableHeader>
       <TableBody>
         {rows.map(r => (
-          <TableRow key={r.id} clickable onClick={() => open(r.id)}>
+          <TableRow key={r.id} clickable onClick={() => router.push(`/admin/segnalazioni/${r.id}`)}>
             <TableCell emphasis className="xl:py-3 xl:max-w-xs">
               <span className="block">n. {r.number} · {r.title}</span>
               <span className="block text-xs font-normal text-neutral-500 line-clamp-2 xl:line-clamp-1">{r.description}</span>

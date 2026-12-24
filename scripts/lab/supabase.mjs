@@ -8,7 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
 
-let db0, FILES, BUCKETS
+let db0, FILES, BUCKETS, PAGE
 const id = s => { if (!/^[a-zA-Z_][\w]*$/.test(s)) throw Object.assign(new Error('nome non valido: ' + s), { status: 400 }); return `"${s}"` }
 let META
 async function meta() {
@@ -70,8 +70,9 @@ function build(M, table, nodes, a, params, prefix, q) {
   for (const x of nodes) {
     if (x.col === '*') { for (const c of Object.keys(M.cols[table])) cols.push(`'${c}', ${a}.${id(c)}`); continue }
     if (x.col) { if (!M.cols[table]?.[x.col]) throw Object.assign(new Error(`column ${table}.${x.col} does not exist`), { status: 400, code: '42703' }); cols.push(`'${x.alias}', ${a}.${id(x.col)}`); continue }
-    const r = relOf(M, table, x), b = `r${++n}`, sub = build(M, x.rel, x.sel, b, params, `${prefix}${x.rel}.`, q)
-    const from = `FROM public.${id(x.rel)} ${b} ${sub.joins.join(' ')} WHERE ${[r.on(a, b), ...sub.w].join(' AND ')}`
+    const r = relOf(M, table, x), b = `r${++n}`, counts = x.sel.length === 1 && x.sel[0].col === 'count', sub = counts ? null : build(M, x.rel, x.sel, b, params, `${prefix}${x.rel}.`, q)
+    const from = counts ? '' : `FROM public.${id(x.rel)} ${b} ${sub.joins.join(' ')} WHERE ${[r.on(a, b), ...sub.w].join(' AND ')}`
+    if (counts) { joins.push(`LEFT JOIN LATERAL (SELECT jsonb_build_array(jsonb_build_object('count', count(*))) o ${`FROM public.${id(x.rel)} ${b} WHERE ${[r.on(a, b), ...where(M, x.rel, b, params, `${prefix}${x.rel}.`, q)].join(' AND ')}`}) l${b} ON true`); cols.push(`'${x.alias}', l${b}.o`); continue }
     const at = `${prefix}${x.rel}.`, get = k => params.find(([y]) => y === at + k)?.[1], tail = `${order(b, get('order'))}${get('limit') ? ' LIMIT ' + Number(get('limit')) : ''}`
     joins.push(r.one ? `LEFT JOIN LATERAL (SELECT ${sub.obj} o ${from} LIMIT 1) l${b} ON true` : `LEFT JOIN LATERAL (SELECT coalesce(jsonb_agg(z.o),'[]') o, count(*) c FROM (SELECT ${sub.obj} o ${from}${tail}) z) l${b} ON true`)
     cols.push(`'${x.alias}', l${b}.o`)
@@ -143,6 +144,11 @@ const uobj = u => ({ id: u.id, aud: 'authenticated', role: 'authenticated', emai
 async function auth(req, res, url, raw) {
   const j = (s, o) => { res.writeHead(s, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)) }
   const p = url.pathname.slice('/auth/v1'.length)
+  if (p === '/user' && req.method === 'PUT') { const c = jwt((req.headers.authorization ?? '').replace('Bearer ', '')), d = JSON.parse(raw.toString() || '{}'); const u = c?.sub && (await db0.query('update auth.users set raw_user_meta_data = raw_user_meta_data || $2::jsonb where id=$1::uuid returning *', [c.sub, JSON.stringify(d.data ?? {})])).rows[0]; return u ? j(200, uobj(u)) : j(401, { msg: 'invalid token' }) }
+  // "Accedi con Google" nella prova: si sceglie una persona, o se ne crea una nuova.
+  if (p === '/authorize') return chooser(res, { ...PAGE, back: url.searchParams.get('redirect_to') })
+  if (p === '/token' && url.searchParams.get('grant_type') === 'pkce') { const u = (await db0.query('select * from auth.users where id::text=$1', [JSON.parse(raw).auth_code])).rows[0]; return u ? j(200, { ...session(u.id), user: uobj(u) }) : j(400, { code: 'bad_code', msg: 'codice non valido' }) }
+  if (p === '/otp') return j(422, { code: 'otp_disabled', msg: 'Nella prova non partono email: usa Continua con Google' })
   if (p === '/user') { const c = jwt((req.headers.authorization ?? '').replace('Bearer ', '')); const u = c?.sub && (await db0.query('select * from auth.users where id=$1', [c.sub])).rows[0]; return u ? j(200, uobj(u)) : j(401, { code: 401, msg: 'invalid token' }) }
   if (p.startsWith('/admin/users/')) { const u = (await db0.query('select * from auth.users where id=$1', [p.split('/').pop()])).rows[0]; return u ? j(200, uobj(u)) : j(404, { msg: 'User not found' }) }
   if (p === '/logout') return j(204, {})
@@ -167,24 +173,30 @@ async function storage(req, res, url, raw) {
 }
 
 const COOKIE = 'sb-127-auth-token'
-function chooser(res, { app, people, report, ai }) {
+function chooser(res, { people, ai, back }) {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+  const href = k => esc(`/entra/${k}${back ? `?torna=${encodeURIComponent(back)}` : ''}`)
   res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
   res.end(`<!DOCTYPE html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prova CasaZero</title>
 <style>body{margin:0;background:#f4f3ef;color:#14312b;font:16px/1.5 system-ui,sans-serif}main{max-width:720px;margin:0 auto;padding:40px 20px}h1{margin:0 0 6px;font-size:32px}p{margin:0 0 18px;color:#4d665e}a.p{display:block;background:#fff;border:1px solid #d5dfd7;border-radius:14px;padding:15px 18px;margin:10px 0;text-decoration:none;color:inherit}a.p:hover,a.p:focus-visible{border-color:#0b5048;outline:0}a.p b{display:block;font-size:18px}a.p span{color:#4d665e;font-size:14px}h2{font-size:18px;margin:30px 0 8px}code{background:#e6ebe5;border-radius:5px;padding:2px 6px}</style>
 <main><h1>Con chi vuoi entrare?</h1><p>Dati inventati, sul tuo computer. Per cambiare persona torna a questa pagina.</p>
-${people.map(p => `<a class="p" href="/entra/${p.key}"><b>${esc(p.name)}</b><span>${esc(p.what)}</span></a>`).join('')}
+${people.map(p => `<a class="p" href="${href(p.key)}"><b>${esc(p.name)}</b><span>${esc(p.what)}</span></a>`).join('')}${back ? `<a class="p" href="${href('nuovo')}"><b>Una persona nuova</b><span>Come chi riceve un invito e non ha ancora un account</span></a>` : ''}
 <h2>Utile per la prova</h2><p><a href="/rapporto">Scarica il rapporto del tecnico inventato</a>, da caricare come amministratore.<br>AI: ${ai ? 'attiva, usa la tua chiave' : 'spenta. Per accenderla metti <code>ANTHROPIC_API_KEY</code> in <code>.env.local</code> e riavvia'}.</p></main></html>`)
 }
-/** Sessione finta nello stesso formato del cookie di Supabase. Vale solo per questo server. */
-function enter(res, person, app) {
-  const s = { access_token: tokenFor(person.id), refresh_token: 'x', token_type: 'bearer', expires_in: 999999, expires_at: 4102444800, user: { id: person.id, aud: 'authenticated' } }
-  res.writeHead(302, { 'set-cookie': `${COOKIE}=base64-${Buffer.from(JSON.stringify(s)).toString('base64url')}; Path=/; SameSite=Lax`, location: app })
-  res.end()
+/** Sessione finta nello stesso formato di Supabase. Vale solo per questo server. */
+const session = userId => ({ access_token: tokenFor(userId), refresh_token: 'x', token_type: 'bearer', expires_in: 999999, expires_at: 4102444800, user: { id: userId, aud: 'authenticated' } })
+async function enter(res, key, back) {
+  const { app, people } = PAGE
+  let who = people.find(x => x.key === key)?.id
+  if (key === 'nuovo') { const k = Date.now().toString().slice(-6); who = (await db0.query(`insert into auth.users(email, raw_user_meta_data) values($1, $2::jsonb) returning id`, [`nuovo${k}@prova.test`, JSON.stringify({ full_name: `Nuovo Residente ${k.slice(-3)}` })])).rows[0].id }
+  if (!who) return res.writeHead(404).end()
+  // Ritorno solo verso l'app della prova, con il codice che l'app scambia per la sessione.
+  if (back && back.startsWith(app + '/')) { const u = new URL(back); u.searchParams.set('code', who); return res.writeHead(302, { location: u.href }).end() }
+  res.writeHead(302, { 'set-cookie': `${COOKIE}=base64-${Buffer.from(JSON.stringify(session(who))).toString('base64url')}; Path=/; SameSite=Lax`, location: app }).end()
 }
 
 export async function startSupabase({ db, files, port, app, people, report, ai }) {
-  db0 = db; FILES = files
+  db0 = db; FILES = files; PAGE = { app, people, ai }
   BUCKETS = Object.fromEntries((await db.query('select * from storage.buckets')).rows.map(b => [b.id, b]))
   const server = http.createServer(async (req, res) => {
     // Solo il proprio computer, anche se una pagina di un altro sito prova a puntare qui.
@@ -196,9 +208,9 @@ export async function startSupabase({ db, files, port, app, people, report, ai }
       if (url.pathname.startsWith('/rest/v1/')) await rest(req, res, url, raw)
       else if (url.pathname.startsWith('/auth/v1')) await auth(req, res, url, raw)
       else if (url.pathname.startsWith('/storage/v1/')) await storage(req, res, url, raw)
-      else if (url.pathname === '/') chooser(res, { app, people, report, ai })
+      else if (url.pathname === '/') chooser(res, PAGE)
       else if (url.pathname === '/rapporto') { res.writeHead(200, { 'content-type': 'application/pdf', 'content-disposition': 'attachment; filename="rapporto-ascensore.pdf"' }); res.end(fs.readFileSync(report)) }
-      else if (url.pathname.startsWith('/entra/')) { const p = people.find(x => x.key === url.pathname.slice(7)); if (p) enter(res, p, app); else res.writeHead(404).end() }
+      else if (url.pathname.startsWith('/entra/')) await enter(res, url.pathname.slice(7), url.searchParams.get('torna'))
       else res.writeHead(404).end()
     } catch (e) {
       console.error('[lab]', req.method, req.url.slice(0, 200), '->', e.code ?? '', e.message)

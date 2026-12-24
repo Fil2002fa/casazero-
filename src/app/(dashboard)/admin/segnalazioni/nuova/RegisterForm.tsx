@@ -1,11 +1,10 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/Button'
 import { Label, Select, Textarea } from '@/components/ui/Input'
 import { TICKET_PLACES, type TicketScope } from '@/lib/tickets'
-import { useSafeTransition } from '@/lib/use-safe-transition'
 import { registerTicket } from '../actions'
 
 type Residence = { id: string; name: string; units: { id: string; label: string }[] }
@@ -18,7 +17,7 @@ export function RegisterForm({ residences, commonOnly }: { residences: Residence
   const [place, setPlace] = useState('')
   const [description, setDescription] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [isPending, startTransition] = useSafeTransition()
+  const [isPending, startTransition] = useTransition()
   const units = residences.find(r => r.id === residenceId)?.units ?? []
 
   function submit(e: React.FormEvent) {
