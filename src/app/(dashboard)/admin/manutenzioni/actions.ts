@@ -46,7 +46,7 @@ export async function takeChargeN3(
 
 export async function completeN3(
   formData: FormData
-): Promise<{ error?: string; success?: boolean }> {
+): Promise<{ error?: string; success?: boolean; attachmentFailed?: boolean }> {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Non autenticato' }
@@ -101,7 +101,9 @@ export async function completeN3(
 
   if (error || !completion) return { error: error?.message ?? 'Errore nel salvataggio' }
 
-  // Upload verbale opzionale
+  // Upload verbale opzionale. Il completamento è già nel fascicolo e non si
+  // ritira: se il file non arriva lo si dice, mai in silenzio.
+  let attachmentFailed = false
   if (file && file.size > 0) {
     const ext = file.name.split('.').pop() ?? 'bin'
     const storagePath = `${completion.id}/${Date.now()}.${ext}`
@@ -111,14 +113,21 @@ export async function completeN3(
       .from('attachments')
       .upload(storagePath, arrayBuffer, { contentType: file.type })
 
-    if (!uploadError) {
-      await supabase.from('attachments').insert({
+    if (uploadError) {
+      attachmentFailed = true
+      console.error('completeN3: upload verbale fallito', { completionId: completion.id, uploadError })
+    } else {
+      const { error: attachmentError } = await supabase.from('attachments').insert({
         completion_id: completion.id,
         storage_path:  storagePath,
         file_name:     file.name,
         file_size:     file.size,
         mime_type:     file.type,
       })
+      if (attachmentError) {
+        attachmentFailed = true
+        console.error('completeN3: riga allegato non scritta', { completionId: completion.id, storagePath, attachmentError })
+      }
     }
   }
 
@@ -129,7 +138,7 @@ export async function completeN3(
   revalidatePath('/admin/manutenzioni')
   revalidatePath(`/admin/manutenzioni/${itemId}`)
   revalidatePath('/manutenzioni')
-  return { success: true }
+  return { success: true, attachmentFailed }
 }
 
 async function notifyResidents(residenceId: string, itemId: string, title: string) {
