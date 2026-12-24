@@ -18,13 +18,15 @@ const TEXTS: Record<Exclude<StaffAction, 'presa_in_carico'>, { button: string; t
   respinta: { button: 'Non accogliere', title: 'Perché non la accogli', label: 'Motivo', placeholder: 'Spiega in modo chiaro, il residente lo leggerà', submit: 'Non accogliere', help: 'La segnalazione si chiude. Il motivo resta nello storico.' },
 }
 
-export function StaffActions({ target, statuses, today, suppliers = [] }: {
+export function StaffActions({ target, statuses, today, suppliers = [], withResident = true }: {
   target: Target
   /** Uno per il dettaglio, tutti quelli della pratica per la pratica. */
   statuses: TicketStatus[]
   today: string
   /** Fornitori suggeriti: solo all'impresa. */
   suppliers?: string[]
+  /** false per le osservazioni di un rapporto: nessun residente le legge. */
+  withResident?: boolean
 }) {
   const router = useRouter()
   const { showToast } = useToast()
@@ -66,7 +68,7 @@ export function StaffActions({ target, statuses, today, suppliers = [] }: {
 
   const t = open ? TEXTS[open] : null
   const oneLine = open === 'prossima_azione' || open === 'incaricato'
-  const list = (['prossima_azione', 'appuntamento_fissato', 'incaricato', 'risolta', 'respinta'] as const).filter(can)
+  const list = (['prossima_azione', 'appuntamento_fissato', 'incaricato', 'risolta', 'respinta'] as const).filter(can).filter(a => withResident || a !== 'appuntamento_fissato')
   if (!can('presa_in_carico') && list.length === 0) return null
 
   return (
@@ -91,7 +93,7 @@ export function StaffActions({ target, statuses, today, suppliers = [] }: {
               ? <Input id={`${fid}-t`} value={text} onChange={e => setText(e.target.value)} placeholder={t.placeholder} maxLength={open === 'incaricato' ? 80 : 120} list={open === 'incaricato' && suppliers.length > 0 ? `${fid}-s` : undefined} autoFocus />
               : <Textarea id={`${fid}-t`} value={text} onChange={e => setText(e.target.value)} placeholder={t.placeholder} maxLength={1000} autoFocus />}
             {open === 'incaricato' && suppliers.length > 0 && <datalist id={`${fid}-s`}>{suppliers.map(s => <option key={s} value={s} />)}</datalist>}
-            {t.help && <FieldHelp>{t.help}</FieldHelp>}
+            {t.help && withResident && <FieldHelp>{t.help}</FieldHelp>}
           </div>
           {(open === 'prossima_azione' || open === 'appuntamento_fissato') && (
             <div className="grid grid-cols-2 gap-3 max-w-md">

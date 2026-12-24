@@ -14,7 +14,7 @@ export type TicketTableRow = {
   where: string
   description: string
   queue: QueueKey
-  ticket: Pick<TicketRow, 'status' | 'confirmed_at' | 'appointment_date'>
+  ticket: Pick<TicketRow, 'status' | 'confirmed_at' | 'appointment_date' | 'has_resident'>
   who: string
   next: string | null
   nextLate: boolean

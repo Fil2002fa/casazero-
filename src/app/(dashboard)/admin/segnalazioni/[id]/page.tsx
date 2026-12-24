@@ -57,15 +57,16 @@ export default async function SegnalazioneDashboardPage({ params }: { params: Pr
   const step = nextStep(t)
   const late = lateReason(t, today)
 
-  const [unitResult, siblingsResult, groupsResult, installsResult, adminResult] = await Promise.all([
-    supabase.from('units').select('label, delivery_date, residences(name)').eq('id', t.unit_id).maybeSingle(),
+  const [unitResult, residenceResult, siblingsResult, groupsResult, installsResult, adminResult] = await Promise.all([
+    t.unit_id ? supabase.from('units').select('label, delivery_date').eq('id', t.unit_id).maybeSingle() : null,
+    supabase.from('residences').select('name').eq('id', t.residence_id).maybeSingle(),
     common ? supabase.from('tickets').select(TICKET_SELECT).eq('residence_id', t.residence_id).eq('scope', 'parti_comuni').neq('id', t.id) : null,
     common ? supabase.from('ticket_groups').select('id, title').eq('residence_id', t.residence_id) : null,
     // Fornitori: dato interno dell'impresa, mai letto per l'amministratore.
     isBuilder ? supabase.from('supplier_installations').select('sistema, suppliers(id, name, phone, email)').eq('residence_id', t.residence_id) : null,
     isBuilder && common ? supabase.from('admin_assignments').select('id', { count: 'exact', head: true }).eq('residence_id', t.residence_id) : null,
   ])
-  for (const [what, r] of Object.entries({ unitResult, siblingsResult, groupsResult, installsResult, adminResult })) {
+  for (const [what, r] of Object.entries({ unitResult, residenceResult, siblingsResult, groupsResult, installsResult, adminResult })) {
     if (r?.error) console.error(`[segnalazione] lettura ${what} fallita`, { ticketId: t.id, error: r.error })
   }
 
@@ -85,8 +86,8 @@ export default async function SegnalazioneDashboardPage({ params }: { params: Pr
     }
   }
 
-  const residenceName = normalizeEmbed<{ name: string }>(unitResult.data?.residences)?.name ?? '—'
-  const unitLabel = unitResult.data?.label ? unitLabelWithPrefix(unitResult.data.label as string) : '—'
+  const residenceName = (residenceResult.data?.name as string | undefined) ?? '—'
+  const unitLabel = unitResult?.data?.label ? unitLabelWithPrefix(unitResult?.data.label as string) : '—'
   const installs = ((installsResult?.data ?? []) as { sistema: string; suppliers: unknown }[])
     .flatMap(i => { const s = normalizeEmbed<Supplier>(i.suppliers); return s ? [{ sistema: i.sistema, supplier: s }] : [] })
   const systemSuppliers = t.sistema ? installs.filter(i => i.sistema === t.sistema).map(i => i.supplier) : []
@@ -106,7 +107,7 @@ export default async function SegnalazioneDashboardPage({ params }: { params: Pr
       <PageHeader
         back={back}
         title={ticketTitle(t)}
-        description={`n. ${t.number} · ${residenceName} · ${common ? `Parti comuni, segnalata da ${unitLabel}` : unitLabel}`}
+        description={`n. ${t.number} · ${residenceName} · ${common ? t.unit_id ? `Parti comuni, segnalata da ${unitLabel}` : 'Parti comuni' : unitLabel}`}
         actions={<QueueBadge queue={queueKey(t, today)} ticket={t} />}
         className="mb-6"
       />
@@ -119,13 +120,13 @@ export default async function SegnalazioneDashboardPage({ params }: { params: Pr
               <p className={`text-lg font-semibold mt-1 break-words ${late ? 'text-status-overdue' : 'text-text-primary'}`}>
                 {open
                   ? late ?? (step ? `${step.text}, ${formatDateIT(step.date)}` : t.status === 'nuova' ? 'Nessuno l’ha ancora presa in carico' : 'Manca una prossima azione con una data')
-                  : awaitsConfirmation(t) ? 'In attesa della conferma del residente' : t.confirmed_at ? 'Il residente ha confermato: è tutto a posto' : 'Non accolta'}
+                  : awaitsConfirmation(t) ? 'In attesa della conferma del residente' : t.confirmed_at ? 'Il residente ha confermato: è tutto a posto' : t.status === 'risolta' ? 'Risolta' : 'Non accolta'}
               </p>
               {!open && t.reply && <p className="text-sm text-neutral-600 mt-2 whitespace-pre-line break-words">{t.reply}</p>}
               <p className="text-sm text-neutral-500 mt-2">La segue: {HANDLER_LABELS[t.handler].toLowerCase()}{t.assignee_name ? ` · Interviene: ${t.assignee_name}` : ''}</p>
             </div>
             {mine
-              ? <StaffActions target={{ ticketId: t.id }} statuses={[t.status]} today={today}
+              ? <StaffActions target={{ ticketId: t.id }} statuses={[t.status]} today={today} withResident={t.source !== 'rapporto'}
                   suppliers={[...new Set((systemSuppliers.length > 0 ? systemSuppliers : installs.map(i => i.supplier)).map(s => s.name))]} />
               : (
                 <p className="flex items-start gap-2 text-sm text-neutral-600">
@@ -135,7 +136,7 @@ export default async function SegnalazioneDashboardPage({ params }: { params: Pr
               )}
           </section>
 
-          <Card title={t.source === 'telefono' ? 'Richiesta fatta a voce' : 'Descrizione del residente'}>
+          <Card title={t.source === 'telefono' ? 'Richiesta fatta a voce' : t.source === 'rapporto' ? 'Osservazione del tecnico' : 'Descrizione del residente'}>
             <p className="text-sm text-neutral-900 whitespace-pre-line break-words leading-relaxed">{t.description}</p>
             {photos.length > 0 && (
               <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 mt-4">
@@ -169,7 +170,7 @@ export default async function SegnalazioneDashboardPage({ params }: { params: Pr
         </div>
 
         <aside className="space-y-6 min-w-0">
-          {mine && (
+          {mine && t.source !== 'rapporto' && (
             <Card title="Residente">
               {contact ? (
                 <div className="space-y-1 text-sm">
@@ -181,7 +182,7 @@ export default async function SegnalazioneDashboardPage({ params }: { params: Pr
               {isBuilder && (
                 <Link href={`/admin/residences/${t.residence_id}/units/${t.unit_id}`} className="inline-flex items-center min-h-11 lg:min-h-0 mt-2 text-sm text-brand-dark underline underline-offset-2">Apri la scheda di {unitLabel}</Link>
               )}
-              {isBuilder && unitResult.data?.delivery_date && <p className="text-xs text-neutral-500 mt-2">Consegnata il {formatDateIT(unitResult.data.delivery_date as string)}</p>}
+              {isBuilder && unitResult?.data?.delivery_date && <p className="text-xs text-neutral-500 mt-2">Consegnata il {formatDateIT(unitResult?.data.delivery_date as string)}</p>}
             </Card>
           )}
 

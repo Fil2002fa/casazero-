@@ -11,6 +11,7 @@ import { createServiceClient } from '@/lib/supabase/admin'
 import { requireCaller } from '@/lib/require-caller'
 import { SISTEMI } from '@/lib/document-classification'
 import { formatDateIT } from '@/lib/formatDate'
+import { normalizeEmbed } from '@/lib/postgrest-embed'
 import { notifyHandler, notifyResident, ticketWhere } from '@/lib/tickets.server'
 import {
   HANDLER_LABELS, STAFF_ACTIONS, appointmentLabel, canHandle, canStaffDo, cleanTicketText, dayIT, handlerForRole, isOpenTicket, isStaffAction,
@@ -180,7 +181,7 @@ export async function registerTicket(input: { unitId: unknown; scope: unknown; p
   const residentId = (members?.[0]?.profile_id as string | undefined) ?? null
 
   const { data, error: createError } = await svc.rpc('czero_ticket_create', {
-    p_unit_id: unit.id, p_created_by: residentId, p_actor_id: caller.userId, p_actor_role: caller.role, p_actor_name: caller.fullName,
+    p_residence_id: null, p_unit_id: unit.id, p_created_by: residentId, p_actor_id: caller.userId, p_actor_role: caller.role, p_actor_name: caller.fullName,
     p_source: 'telefono', p_scope: parsed.draft.scope, p_place: parsed.draft.place, p_description: parsed.draft.description, p_photos: [],
   })
   const created = (Array.isArray(data) ? data[0] : data) as
@@ -289,4 +290,65 @@ export async function actOnGroup(input: { groupId: unknown; action: unknown } & 
   }
   refresh()
   return done > 0 ? { ok: true, done, skipped: rows.length - done } : { ok: false, error: RETRY }
+}
+
+/**
+ * Osservazioni di un rapporto tecnico che l'amministratore vuole seguire.
+ * Diventano segnalazioni delle parti comuni, senza residente. La voce decide la
+ * residenza: dal browser arrivano solo i testi, già rivisti dalla persona.
+ */
+export async function trackObservations(input: { itemId: unknown; observations: unknown }): Promise<{ ok: true; created: number } | { ok: false; error: string }> {
+  const name = 'trackObservations'
+  const caller = await requireCaller(name, ['admin'])
+  if ('error' in caller) return { ok: false, error: caller.error }
+  const list = (Array.isArray(input.observations) ? input.observations : []).slice(0, 10).flatMap((o: unknown) => {
+    const v = (typeof o === 'object' && o !== null ? o : {}) as { text?: unknown; due?: unknown }
+    const text = cleanTicketText(v.text)
+    return text.length >= 5 ? [{ text, due: v.due }] : []
+  })
+  if (typeof input.itemId !== 'string' || list.length === 0) return { ok: false, error: 'Niente da registrare.' }
+
+  const supabase = await createClient()
+  const { data: item, error } = await supabase
+    .from('maintenance_items').select('residence_id, maintenance_templates(category)').eq('id', input.itemId).maybeSingle()
+  if (error) {
+    console.error(`${name}: lettura voce fallita`, { itemId: input.itemId, error })
+    return { ok: false, error: RETRY }
+  }
+  const { data: assignment, error: assignmentError } = item
+    ? await supabase.from('admin_assignments').select('id').eq('profile_id', caller.userId).eq('residence_id', item.residence_id).maybeSingle()
+    : { data: null, error: null }
+  if (assignmentError) {
+    console.error(`${name}: lettura assegnazione fallita`, { itemId: input.itemId, error: assignmentError })
+    return { ok: false, error: RETRY }
+  }
+  if (!item || !assignment) return { ok: false, error: 'Manutenzione non trovata.' }
+
+  const category = normalizeEmbed<{ category: string }>(item.maintenance_templates)?.category
+  const place = category === 'Ascensore' ? 'Ascensore' : category === 'Coperture' ? 'Tetto o facciata' : 'Locale tecnico'
+  const today = dayIT(new Date().toISOString())
+  const svc = createServiceClient()
+  let created = 0
+  for (const o of list) {
+    const { data, error: createError } = await svc.rpc('czero_ticket_create', {
+      p_residence_id: item.residence_id, p_unit_id: null, p_created_by: null, p_actor_id: caller.userId, p_actor_role: caller.role, p_actor_name: caller.fullName,
+      p_source: 'rapporto', p_scope: 'parti_comuni', p_place: place, p_description: o.text, p_photos: [],
+    })
+    const id = ((Array.isArray(data) ? data[0] : data) as { ticket_id: string } | null)?.ticket_id
+    if (createError || !id) {
+      console.error(`${name}: creazione fallita`, { itemId: input.itemId, error: createError })
+      continue
+    }
+    created++
+    // La scadenza scritta nel rapporto diventa la prossima azione.
+    const step = parseStaffAction('prossima_azione', { text: 'Sistemare quanto indicato nel rapporto', date: o.due }, today)
+    if (!step.ok) continue
+    const { error: stepError } = await svc.rpc('czero_ticket_act', {
+      p_ticket_id: id, p_event: 'prossima_azione', p_from: 'nuova', p_to: 'in_lavorazione',
+      p_actor_id: caller.userId, p_actor_role: caller.role, p_actor_name: caller.fullName, p_data: step.data,
+    })
+    if (stepError) console.error(`${name}: scadenza non salvata`, { ticketId: id, stepError })
+  }
+  refresh()
+  return created === list.length ? { ok: true, created } : { ok: false, error: `Registrate ${created} osservazioni su ${list.length}. Aggiungi le altre a mano da Parti comuni.` }
 }

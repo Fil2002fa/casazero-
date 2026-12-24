@@ -28,7 +28,7 @@ export function toTableRow(t: TicketListRow, today: string): TicketTableRow {
   return {
     id: t.id, number: t.number, title: ticketTitle(t), where: whereOf(t), description: t.description,
     queue: queueKey(t, today),
-    ticket: { status: t.status, confirmed_at: t.confirmed_at, appointment_date: t.appointment_date },
+    ticket: { status: t.status, confirmed_at: t.confirmed_at, appointment_date: t.appointment_date, has_resident: t.has_resident },
     who: t.assignee_name ?? `Da scegliere (${HANDLER_LABELS[t.handler].toLowerCase()})`,
     next: late ?? (step ? `${step.text}, ${formatDateIT(step.date)}` : null),
     nextLate: late !== null,

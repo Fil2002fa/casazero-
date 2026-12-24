@@ -12,7 +12,7 @@ const STYLES: Record<QueueKey, string> = {
 }
 
 /** Il gruppo della coda. Per le chiuse dice com'è finita. */
-export function QueueBadge({ queue, ticket }: { queue: QueueKey; ticket: Pick<TicketRow, 'status' | 'confirmed_at' | 'appointment_date'> }) {
+export function QueueBadge({ queue, ticket }: { queue: QueueKey; ticket: Pick<TicketRow, 'status' | 'confirmed_at' | 'appointment_date' | 'has_resident'> }) {
   return (
     <span className={cn(PILL_BASE, STYLES[queue])}>
       {queue === 'chiuse' ? ticketStatusView(ticket, 'impresa').label : QUEUE_LABELS[queue]}

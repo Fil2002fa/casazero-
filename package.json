@@ -55,6 +55,7 @@
     "verify:resupload": "node --experimental-strip-types --no-warnings scripts/verify-resident-upload.mjs",
     "verify:tickets": "node --experimental-strip-types --no-warnings scripts/verify-tickets.mjs",
     "verify:unitsheet": "node --experimental-strip-types --no-warnings scripts/verify-unit-sheet.mjs",
+    "verify:report": "node --experimental-strip-types --no-warnings scripts/verify-report-reading.mjs",
     "verify:resown": "node --experimental-strip-types --no-warnings scripts/verify-resident-own-documents.mjs"
   },
   "dependencies": {

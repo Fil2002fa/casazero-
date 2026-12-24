@@ -2,6 +2,9 @@ import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // pdfjs sul server (lettura dei PDF per rapporti e ricerca): si carica da
+  // node_modules, il bundler non deve toccarne il worker.
+  serverExternalPackages: ['pdfjs-dist'],
   images: {
     remotePatterns: [
       { protocol: 'https', hostname: 'kuvekkseclhhcamojysj.supabase.co' },
