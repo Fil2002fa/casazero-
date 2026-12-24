@@ -1,0 +1,219 @@
+import type { Metadata } from 'next'
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+import { Eye, Phone } from 'lucide-react'
+import { createClient } from '@/lib/supabase/server'
+import { createServiceClient } from '@/lib/supabase/admin'
+import { requireRole } from '@/lib/auth'
+import { PageHeader } from '@/components/PageHeader'
+import { formatDateIT } from '@/lib/formatDate'
+import { unitLabelWithPrefix } from '@/lib/formatUnitLabel'
+import { normalizeEmbed } from '@/lib/postgrest-embed'
+import { SISTEMA_LABELS, type Sistema } from '@/lib/document-classification'
+import { loadTicket } from '@/lib/tickets.server'
+import {
+  HANDLER_LABELS, TICKET_SELECT, awaitsConfirmation, canHandle, dayIT, formatInstantIT, isOpenTicket, lateReason, nextStep, queueKey,
+  ticketEventView, ticketTitle, type TicketRow,
+} from '@/lib/tickets'
+import { QueueBadge } from '../QueueBadge'
+import { StaffActions } from '../StaffActions'
+import { GroupBox, HandOver, SistemaPicker, type Linkable } from './TicketTools'
+
+export const metadata: Metadata = { title: 'Segnalazione' }
+
+type Supplier = { id: string; name: string; phone: string | null; email: string | null }
+
+function Card({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="bg-surface rounded-xl border border-border p-4 lg:p-6">
+      <h2 className="text-sm font-medium text-neutral-900 mb-3">{title}</h2>
+      {children}
+    </section>
+  )
+}
+
+export default async function SegnalazioneDashboardPage({ params }: { params: Promise<{ id: string }> }) {
+  const profile = await requireRole(['admin', 'super_admin'])
+  const isBuilder = profile.role === 'super_admin'
+  const { id } = await params
+  const supabase = await createClient()
+  const detail = await loadTicket(supabase, id)
+  if (detail === null) notFound()
+  const back = { href: '/admin/segnalazioni', label: isBuilder ? 'Post-vendita' : 'Parti comuni' }
+  if (detail === 'error') {
+    return (
+      <>
+        <PageHeader back={back} title="Segnalazione" className="mb-6" />
+        <p role="alert" className="bg-surface rounded-xl border border-border p-6 text-sm">Non è stato possibile caricarla. Riprova tra poco.</p>
+      </>
+    )
+  }
+
+  const { ticket: t, events, photos, photosMissing } = detail
+  const today = dayIT(new Date().toISOString())
+  const mine = canHandle(t, profile.role)
+  const open = isOpenTicket(t.status)
+  const common = t.scope === 'parti_comuni'
+  const step = nextStep(t)
+  const late = lateReason(t, today)
+
+  const [unitResult, siblingsResult, groupsResult, installsResult, adminResult] = await Promise.all([
+    supabase.from('units').select('label, delivery_date, residences(name)').eq('id', t.unit_id).maybeSingle(),
+    common ? supabase.from('tickets').select(TICKET_SELECT).eq('residence_id', t.residence_id).eq('scope', 'parti_comuni').neq('id', t.id) : null,
+    common ? supabase.from('ticket_groups').select('id, title').eq('residence_id', t.residence_id) : null,
+    // Fornitori: dato interno dell'impresa, mai letto per l'amministratore.
+    isBuilder ? supabase.from('supplier_installations').select('sistema, suppliers(id, name, phone, email)').eq('residence_id', t.residence_id) : null,
+    isBuilder && common ? supabase.from('admin_assignments').select('id', { count: 'exact', head: true }).eq('residence_id', t.residence_id) : null,
+  ])
+  for (const [what, r] of Object.entries({ unitResult, siblingsResult, groupsResult, installsResult, adminResult })) {
+    if (r?.error) console.error(`[segnalazione] lettura ${what} fallita`, { ticketId: t.id, error: r.error })
+  }
+
+  // Contatto del residente: letto col service client solo dopo che la RLS ha
+  // mostrato la segnalazione, e solo per chi la segue.
+  let contact: { name: string | null; phone: string | null; email: string | null } | null = null
+  if (mine) {
+    const svc = createServiceClient()
+    const { data: owner, error: ownerError } = await svc.from('tickets').select('created_by').eq('id', t.id).maybeSingle()
+    if (ownerError) console.error('[segnalazione] lettura residente fallita', { ticketId: t.id, ownerError })
+    if (owner?.created_by) {
+      const [{ data: person }, { data: auth }] = await Promise.all([
+        svc.from('profiles').select('full_name, phone').eq('id', owner.created_by).maybeSingle(),
+        svc.auth.admin.getUserById(owner.created_by as string),
+      ])
+      contact = { name: person?.full_name ?? null, phone: person?.phone ?? null, email: auth.user?.email ?? null }
+    }
+  }
+
+  const residenceName = normalizeEmbed<{ name: string }>(unitResult.data?.residences)?.name ?? '—'
+  const unitLabel = unitResult.data?.label ? unitLabelWithPrefix(unitResult.data.label as string) : '—'
+  const installs = ((installsResult?.data ?? []) as { sistema: string; suppliers: unknown }[])
+    .flatMap(i => { const s = normalizeEmbed<Supplier>(i.suppliers); return s ? [{ sistema: i.sistema, supplier: s }] : [] })
+  const systemSuppliers = t.sistema ? installs.filter(i => i.sistema === t.sistema).map(i => i.supplier) : []
+  const siblings = (siblingsResult?.data ?? []) as unknown as TicketRow[]
+  const allGroups = (groupsResult?.data ?? []) as { id: string; title: string }[]
+  const group = t.group_id ? allGroups.find(g => g.id === t.group_id) ?? null : null
+  const linkable: Linkable[] = siblings
+    .filter(s => s.group_id === null && isOpenTicket(s.status) && s.handler === t.handler)
+    // prima quelle nello stesso punto: di solito sono lo stesso problema
+    .sort((a, b) => Number(b.place === t.place) - Number(a.place === t.place) || b.created_at.localeCompare(a.created_at))
+    .slice(0, 8)
+    .map(s => ({ id: s.id, label: `n. ${s.number} · ${ticketTitle(s)}`, detail: s.description }))
+  const openGroups = allGroups.filter(g => siblings.some(s => s.group_id === g.id && isOpenTicket(s.status)))
+
+  return (
+    <>
+      <PageHeader
+        back={back}
+        title={ticketTitle(t)}
+        description={`n. ${t.number} · ${residenceName} · ${common ? `Parti comuni, segnalata da ${unitLabel}` : unitLabel}`}
+        actions={<QueueBadge queue={queueKey(t, today)} ticket={t} />}
+        className="mb-6"
+      />
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem] items-start">
+        <div className="space-y-6 min-w-0">
+          <section className="bg-surface rounded-xl border border-border p-4 lg:p-6 space-y-4">
+            <div>
+              <p className="text-[13px] font-medium text-neutral-500">{open ? 'Prossima azione' : 'Com’è finita'}</p>
+              <p className={`text-lg font-semibold mt-1 break-words ${late ? 'text-status-overdue' : 'text-text-primary'}`}>
+                {open
+                  ? late ?? (step ? `${step.text}, ${formatDateIT(step.date)}` : t.status === 'nuova' ? 'Nessuno l’ha ancora presa in carico' : 'Manca una prossima azione con una data')
+                  : awaitsConfirmation(t) ? 'In attesa della conferma del residente' : t.confirmed_at ? 'Il residente ha confermato: è tutto a posto' : 'Non accolta'}
+              </p>
+              {!open && t.reply && <p className="text-sm text-neutral-600 mt-2 whitespace-pre-line break-words">{t.reply}</p>}
+              <p className="text-sm text-neutral-500 mt-2">La segue: {HANDLER_LABELS[t.handler].toLowerCase()}{t.assignee_name ? ` · Interviene: ${t.assignee_name}` : ''}</p>
+            </div>
+            {mine
+              ? <StaffActions target={{ ticketId: t.id }} statuses={[t.status]} today={today}
+                  suppliers={[...new Set((systemSuppliers.length > 0 ? systemSuppliers : installs.map(i => i.supplier)).map(s => s.name))]} />
+              : (
+                <p className="flex items-start gap-2 text-sm text-neutral-600">
+                  <Eye className="w-4 h-4 mt-0.5 flex-shrink-0" strokeWidth={1.6} aria-hidden="true" />
+                  La segue {HANDLER_LABELS[t.handler].toLowerCase()}. Qui puoi solo guardare a che punto è.
+                </p>
+              )}
+          </section>
+
+          <Card title={t.source === 'telefono' ? 'Richiesta fatta a voce' : 'Descrizione del residente'}>
+            <p className="text-sm text-neutral-900 whitespace-pre-line break-words leading-relaxed">{t.description}</p>
+            {photos.length > 0 && (
+              <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 mt-4">
+                {photos.map((url, i) => (
+                  <a key={url} href={url} target="_blank" rel="noreferrer" aria-label={`Apri la foto ${i + 1}`}
+                    className="block aspect-square rounded-lg overflow-hidden bg-background focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand-dark/20">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- indirizzo firmato a tempo, non ottimizzabile */}
+                    <img src={url} alt="" loading="lazy" className="w-full h-full object-cover" />
+                  </a>
+                ))}
+              </div>
+            )}
+            {photosMissing && <p className="text-xs text-neutral-500 mt-2">Alcune foto non si caricano in questo momento.</p>}
+          </Card>
+
+          <Card title="Storico">
+            <ol className="space-y-4">
+              {events.map(e => {
+                const view = ticketEventView(e)
+                const detailText = e.event_type === 'impianto_indicato' && e.payload.sistema ? SISTEMA_LABELS[e.payload.sistema as Sistema] : view.detail
+                return (
+                  <li key={e.id} className="border-l-2 border-border pl-4">
+                    <p className="text-sm font-medium text-neutral-900">{view.title}</p>
+                    {detailText && <p className="text-sm text-neutral-600 whitespace-pre-line break-words">{detailText}</p>}
+                    <p className="text-xs text-neutral-500 mt-0.5 tabular-nums">{formatInstantIT(e.created_at)}{e.actor_name ? ` · ${e.actor_name}` : ''}</p>
+                  </li>
+                )
+              })}
+            </ol>
+          </Card>
+        </div>
+
+        <aside className="space-y-6 min-w-0">
+          {mine && (
+            <Card title="Residente">
+              {contact ? (
+                <div className="space-y-1 text-sm">
+                  <p className="text-neutral-900">{contact.name ?? 'Nome non indicato'}</p>
+                  {contact.phone && <a href={`tel:${contact.phone.replace(/[^\d+]/g, '')}`} className="flex items-center gap-2 min-h-11 lg:min-h-0 text-brand-dark underline underline-offset-2"><Phone className="w-4 h-4" strokeWidth={1.6} aria-hidden="true" />{contact.phone}</a>}
+                  {contact.email && <a href={`mailto:${contact.email}`} className="block text-brand-dark underline underline-offset-2 break-all">{contact.email}</a>}
+                </div>
+              ) : <p className="text-sm text-neutral-500">Questa unità non ha un residente nel portale: gli aggiornamenti non arrivano a nessuno, avvisalo tu.</p>}
+              {isBuilder && (
+                <Link href={`/admin/residences/${t.residence_id}/units/${t.unit_id}`} className="inline-flex items-center min-h-11 lg:min-h-0 mt-2 text-sm text-brand-dark underline underline-offset-2">Apri la scheda di {unitLabel}</Link>
+              )}
+              {isBuilder && unitResult.data?.delivery_date && <p className="text-xs text-neutral-500 mt-2">Consegnata il {formatDateIT(unitResult.data.delivery_date as string)}</p>}
+            </Card>
+          )}
+
+          {isBuilder && mine && (
+            <Card title="Impianto e fornitore">
+              <SistemaPicker id={t.id} sistema={t.sistema} />
+              {t.sistema && (systemSuppliers.length > 0 ? (
+                <ul className="mt-4 space-y-3">
+                  {systemSuppliers.map(s => (
+                    <li key={s.id} className="text-sm">
+                      <p className="font-medium text-neutral-900">{s.name}</p>
+                      {s.phone && <a href={`tel:${s.phone.replace(/[^\d+]/g, '')}`} className="block text-brand-dark underline underline-offset-2">{s.phone}</a>}
+                      {s.email && <a href={`mailto:${s.email}`} className="block text-brand-dark underline underline-offset-2 break-all">{s.email}</a>}
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="mt-3 text-sm text-neutral-500">Nessun fornitore collegato a questo impianto. <Link href={`/admin/residences/${t.residence_id}/fornitori`} className="text-brand-dark underline underline-offset-2">Aggiungilo</Link></p>)}
+            </Card>
+          )}
+
+          {mine && common && (open || group) && (
+            <Card title="Stesso problema, più segnalazioni">
+              <GroupBox id={t.id} linkable={linkable} groups={openGroups}
+                group={group ? { ...group, others: siblings.filter(s => s.group_id === group.id).length } : null} />
+            </Card>
+          )}
+
+          {mine && common && open && (!isBuilder || (adminResult?.count ?? 0) > 0) && (
+            <Card title="Chi la segue"><HandOver id={t.id} to={isBuilder ? 'amministratore' : 'impresa'} /></Card>
+          )}
+        </aside>
+      </div>
+    </>
+  )
+}

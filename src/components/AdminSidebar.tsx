@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Building2, Users, Wrench, Settings, HardHat, LogOut, Menu, X, type LucideIcon } from 'lucide-react'
+import { Building2, MessageSquareWarning, Users, Wrench, Settings, HardHat, LogOut, Menu, X, type LucideIcon } from 'lucide-react'
 import type { UserRole } from '@/types/database'
 import { BrandMark } from '@/components/BrandMark'
 import { AccountIdentity } from '@/components/AccountIdentity'
@@ -20,6 +20,7 @@ type NavItem = {
 
 const SUPER_ADMIN_ITEMS: NavItem[] = [
   { href: '/admin/residences', icon: Building2, label: 'Residenze' },
+  { href: '/admin/segnalazioni', icon: MessageSquareWarning, label: 'Post-vendita' },
   { href: '/admin/administrators', icon: Users, label: 'Amministratori' },
   { href: '/admin/fornitori', icon: HardHat, label: 'Fornitori' },
   // Nascosta per la demo Furlan: /admin/attivita serve dati demo finti (vedi
@@ -37,6 +38,7 @@ const SUPER_ADMIN_ITEMS: NavItem[] = [
 const ADMIN_ITEMS: NavItem[] = [
   { href: '/admin/residences', icon: Building2, label: 'Residenze' },
   { href: '/admin/manutenzioni', icon: Wrench, label: 'Attività' },
+  { href: '/admin/segnalazioni', icon: MessageSquareWarning, label: 'Parti comuni' },
 ]
 
 const LG_QUERY = '(min-width: 1024px)'
