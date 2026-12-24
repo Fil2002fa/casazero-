@@ -94,39 +94,38 @@ export default async function HomePage() {
     ((rawUrgent ?? []) as unknown as ItemRow[]).some(i => isAwaitingDelivery(i) && resolveCompletionMode(i) === 'residente') &&
     !((rawUrgent ?? []) as unknown as ItemRow[]).some(i => isCountable(i) && resolveCompletionMode(i) === 'residente' && i.next_due_date !== null)
 
+  // Tre letture indipendenti, in parallelo.
   // Documenti della casa: stesso loader di /documenti, client di sessione (RLS:
   // documenti della mia unità e della residenza). I più recenti per caricamento.
-  const docsResult = unit
-    ? await loadResidenceDocumentRows(supabase, unit.residence_id)
-    : { docs: [], units: [], error: null }
-  const docGroups = groupHomeDocuments(docsResult.docs)
-  const recentDocs = docGroups.slice(0, 3)
-
   // Contatto del costruttore: client di sessione, la RLS "builders: members can read
   // own" lascia al residente solo il proprio (verificato con simulazione RLS).
   // L'amministratore non è leggibile dal residente con le policy attuali: non c'è.
-  const { data: builder } = profile.builder_id
-    ? await supabase.from('builders').select('name, contact_email, contact_phone').eq('id', profile.builder_id).maybeSingle()
-    : { data: null }
-
   // Teaser fascicolo. Perimetro IDENTICO a /fascicolo tab "Tutti" per un client
   // (unità + parti condominiali): residence_id = mia residenza AND (unit_id = mia
   // unità OR unit_id IS NULL). Vincolo di allineamento: se cambia il filtro qui va
   // cambiato anche in src/app/(app)/fascicolo/page.tsx (query completions). Solo
   // lettura via createClient (RLS), mai service client.
-  let fascicoloCount = 0
-  let lastCompletedAt: string | null = null
-  if (unit) {
-    const { count, data: lastRows } = await supabase
-      .from('completions')
-      .select('completed_at', { count: 'exact' })
-      .eq('residence_id', unit.residence_id)
-      .or(`unit_id.eq.${unit.id},unit_id.is.null`)
-      .order('completed_at', { ascending: false })
-      .limit(1)
-    fascicoloCount = count ?? 0
-    lastCompletedAt = lastRows?.[0]?.completed_at ?? null
-  }
+  const [docsResult, { data: builder }, fascicolo] = await Promise.all([
+    unit
+      ? loadResidenceDocumentRows(supabase, unit.residence_id)
+      : Promise.resolve({ docs: [], units: [], error: null }),
+    profile.builder_id
+      ? supabase.from('builders').select('name, contact_email, contact_phone').eq('id', profile.builder_id).maybeSingle()
+      : Promise.resolve({ data: null }),
+    unit
+      ? supabase
+          .from('completions')
+          .select('completed_at', { count: 'exact' })
+          .eq('residence_id', unit.residence_id)
+          .or(`unit_id.eq.${unit.id},unit_id.is.null`)
+          .order('completed_at', { ascending: false })
+          .limit(1)
+      : Promise.resolve({ count: 0, data: [] }),
+  ])
+  const docGroups = groupHomeDocuments(docsResult.docs)
+  const recentDocs = docGroups.slice(0, 3)
+  const fascicoloCount = fascicolo.count ?? 0
+  const lastCompletedAt: string | null = fascicolo.data?.[0]?.completed_at ?? null
   const lastCompletedLabel = lastCompletedAt
     ? new Date(lastCompletedAt).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })
     : null
