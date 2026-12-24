@@ -1,4 +1,9 @@
 {
+  "git": {
+    "deploymentEnabled": {
+      "claude/lab": false
+    }
+  },
   "crons": [
     {
       "path": "/api/cron/daily",
