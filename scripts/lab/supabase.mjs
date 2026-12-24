@@ -1,7 +1,7 @@
 // Finto Supabase per la prova sul proprio PC: PostgREST, Auth e Storage quanto
 // basta all'app, sopra un Postgres incorporato (PGlite). Ogni query gira con il
 // ruolo e l'utente veri (SET ROLE + claim): le regole di accesso sono quelle del
-// progetto. Ascolta solo su 127.0.0.1 e contiene solo dati inventati.
+// progetto. Ascolta solo sul proprio computer e contiene solo dati inventati.
 // NON È UN SERVER DI AUTENTICAZIONE: chiunque lo raggiunga entra come chi vuole.
 import http from 'node:http'
 import fs from 'node:fs'
@@ -164,6 +164,10 @@ async function storage(req, res, url, raw) {
   const give = async (db, b, k) => { const o = (await db.query('select * from storage.objects where bucket_id=$1 and name=$2', [b, k])).rows[0]; if (!o) return j(400, { statusCode: '404', error: 'not_found', message: 'Object not found' }); res.writeHead(200, { 'content-type': o.metadata?.mimetype ?? 'application/octet-stream', ...(url.searchParams.has('download') ? { 'content-disposition': 'attachment' } : {}) }); res.end(fs.readFileSync(file(b, k))) }
   if (p.startsWith('upload/sign/')) { const [b, k] = split(p.slice(12)); if (req.method === 'POST') return asUser(req, async (db, c) => { if (c.role !== 'service_role') { await db.query('savepoint s'); await db.query('insert into storage.objects(bucket_id,name,owner_id) values($1,$2,auth.uid()::text)', [b, k]); await db.query('rollback to s') } j(200, { url: `/object/upload/sign/${b}/${k}?token=${sign(b, k, 'up')}` }) }); if (url.searchParams.get('token') !== sign(b, k, 'up')) return j(400, { message: 'token' }); return put(db0, b, k) }
   if (p.startsWith('sign/')) { const [b, k] = split(p.slice(5)); if (req.method === 'GET') { if (url.searchParams.get('token') !== sign(b, k, 'dl')) return j(400, { message: 'token' }); return give(db0, b, k) } const ps = k ? null : JSON.parse(raw).paths; const bk = b || p.slice(5); return asUser(req, async db => { const one = async x => (await db.query('select 1 from storage.objects where bucket_id=$1 and name=$2', [bk, x])).rows.length ? { path: x, signedURL: `/object/sign/${bk}/${x}?token=${sign(bk, x, 'dl')}`, error: null } : { path: x, signedURL: null, error: 'Either the object does not exist or you do not have access to it' }; if (ps) return j(200, await Promise.all(ps.map(one))); const r = await one(k); r.error ? j(400, { message: r.error }) : j(200, r) }) }
+  // .list(cartella, { search }): i file di una sola cartella, come li vede chi chiede.
+  if (p.startsWith('list/')) { const o = JSON.parse(raw), dir = o.prefix ? o.prefix.replace(/\/$/, '') + '/' : ''; return asUser(req, async db => { const r = await db.query(`select id, name, metadata, created_at, created_at updated_at from storage.objects where bucket_id=$1 and left(name, length($2::text)) = $2::text order by name`, [p.slice(5), dir]); j(200, r.rows.map(x => ({ ...x, name: x.name.slice(dir.length) })).filter(x => !x.name.includes('/') && x.name.includes(o.search ?? '')).slice(o.offset ?? 0, (o.offset ?? 0) + (o.limit ?? 100))) }) }
+  // .info() e .exists()
+  if (p.startsWith('info/') || req.method === 'HEAD') { const [b, k] = split(p.replace(/^info\//, '').replace(/^authenticated\//, '')); return asUser(req, async db => { const o = (await db.query('select * from storage.objects where bucket_id=$1 and name=$2', [b, k])).rows[0]; if (!o) return j(req.method === 'HEAD' ? 404 : 400, { statusCode: '404', error: 'not_found', message: 'Object not found' }); j(200, { id: o.id, name: o.name, size: o.metadata?.size, content_type: o.metadata?.mimetype, metadata: {}, created_at: o.created_at }) }) }
   if (p.startsWith('public/')) { const [b, k] = split(p.slice(7)); return give(db0, b, k) }
   const q = p.replace(/^authenticated\//, '').replace(/^info\//, ''), [b, k] = q.includes('/') ? split(q) : [q, '']
   if (req.method === 'GET') return asUser(req, db => give(db, b, k))
@@ -198,9 +202,9 @@ async function enter(res, key, back) {
 export async function startSupabase({ db, files, port, app, people, report, ai }) {
   db0 = db; FILES = files; PAGE = { app, people, ai }
   BUCKETS = Object.fromEntries((await db.query('select * from storage.buckets')).rows.map(b => [b.id, b]))
-  const server = http.createServer(async (req, res) => {
+  const handler = async (req, res) => {
     // Solo il proprio computer, anche se una pagina di un altro sito prova a puntare qui.
-    if (!/^127\.0\.0\.1:\d+$/.test(req.headers.host ?? '')) return res.writeHead(403).end()
+    if (!/^(127\.0\.0\.1|localhost):\d+$/.test(req.headers.host ?? '')) return res.writeHead(403).end()
     res.setHeader('access-control-allow-origin', app); res.setHeader('access-control-allow-headers', req.headers['access-control-request-headers'] ?? '*'); res.setHeader('access-control-allow-methods', 'GET,POST,PUT,PATCH,DELETE,HEAD')
     if (req.method === 'OPTIONS') return res.writeHead(204).end()
     const url = new URL(req.url, 'http://x'), raw = await body(req)
@@ -216,7 +220,10 @@ export async function startSupabase({ db, files, port, app, people, report, ai }
       console.error('[lab]', req.method, req.url.slice(0, 200), '->', e.code ?? '', e.message)
       if (!res.headersSent) { res.writeHead(e.status ?? (e.code === '42501' ? 403 : e.code === '23505' ? 409 : 400), { 'content-type': 'application/json' }); res.end(JSON.stringify({ code: e.code ?? 'XX', message: e.message, details: null, hint: null })) }
     }
-  })
-  await new Promise((ok, ko) => server.once('error', ko).listen(port, '127.0.0.1', ok))
-  return server
+  }
+  const listen = host => new Promise((ok, ko) => { const s = http.createServer(handler); s.once('error', ko).listen(port, host, () => ok(s)) })
+  const servers = [await listen('127.0.0.1')]
+  // Su Windows "localhost" può voler dire ::1. Se IPv6 è spento basta il primo.
+  try { servers.push(await listen('::1')) } catch { /* solo IPv4 */ }
+  return { close: () => servers.forEach(s => s.close()) }
 }

@@ -10,6 +10,7 @@ const nextConfig: NextConfig = {
   images: {
     remotePatterns: [
       { protocol: 'https', hostname: 'kuvekkseclhhcamojysj.supabase.co' },
+      ...(process.env.CZ_LAB ? [{ protocol: 'http' as const, hostname: '127.0.0.1', port: '54399' }] : []),
     ],
   },
   experimental: {

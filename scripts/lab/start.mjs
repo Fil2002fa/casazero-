@@ -17,7 +17,8 @@ import { startSupabase } from './supabase.mjs'
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const LAB = path.join(ROOT, '.lab'), DATA = path.join(LAB, 'db'), FILES = path.join(LAB, 'files'), REPORT = path.join(LAB, 'rapporto-ascensore.pdf'), READY = path.join(LAB, 'pronto.txt')
 const API = 54399, APP = 3100
-const API_URL = `http://127.0.0.1:${API}`, APP_URL = `http://127.0.0.1:${APP}`
+// L'app gira su "localhost" perché Next riscrive così gli indirizzi dei suoi rimandi.
+const API_URL = `http://127.0.0.1:${API}`, APP_URL = `http://localhost:${APP}`, START_URL = `http://localhost:${API}`
 const SQL_DIR = path.join(ROOT, 'supabase/migrations')
 const PEOPLE = [
   { key: 'anna', id: ids.res1, name: 'Anna, residente', what: 'Residenza Magnolia, Unità 1. Meglio con la finestra stretta come un telefono' },
@@ -58,7 +59,7 @@ const local = path.join(ROOT, '.env.local')
 const ai = Boolean(process.env.ANTHROPIC_API_KEY?.trim()) || (process.env.ANTHROPIC_API_KEY === undefined && fs.existsSync(local) && /^\s*ANTHROPIC_API_KEY\s*=\s*["']?[^\s"']/m.test(fs.readFileSync(local, 'utf8')))
 const server = await startSupabase({ db, files: FILES, port: API, app: APP_URL, people: PEOPLE, report: REPORT, ai })
 
-const next = spawn(process.execPath, [path.join(ROOT, 'node_modules/next/dist/bin/next'), 'dev', '-p', String(APP), '-H', '127.0.0.1'], {
+const next = spawn(process.execPath, [path.join(ROOT, 'node_modules/next/dist/bin/next'), 'dev', '-p', String(APP), '-H', 'localhost'], {
   cwd: ROOT, stdio: 'inherit',
   env: {
     ...process.env, CZ_LAB: '1', NEXT_TELEMETRY_DISABLED: '1',
@@ -66,7 +67,7 @@ const next = spawn(process.execPath, [path.join(ROOT, 'node_modules/next/dist/bi
     NEXT_PUBLIC_APP_URL: APP_URL, RESEND_API_KEY: '', RESEND_FROM: '', CRON_SECRET: 'prova',
   },
 })
-console.log(`\n  Apri nel browser:  ${API_URL}\n  Da lì scegli con chi entrare. AI: ${ai ? 'attiva' : 'spenta'}. Per chiudere: Ctrl+C\n`)
+console.log(`\n  Apri nel browser:  ${START_URL}\n  Da lì scegli con chi entrare. AI: ${ai ? 'attiva' : 'spenta'}. Per chiudere: Ctrl+C\n`)
 let closing = false
 async function close(code) { if (closing) return; closing = true; next.kill(); server.close(); await db.close().catch(() => {}); process.exit(code) }
 next.on('exit', code => close(code ?? 0))

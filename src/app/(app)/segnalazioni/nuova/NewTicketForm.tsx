@@ -83,7 +83,7 @@ export function NewTicketForm() {
         router.replace(`/segnalazioni/${result.id}?inviata=1`)
       } catch (err) {
         console.error('[segnalazioni] invio fallito', err)
-        setError('Non è partita. Controlla la connessione e riprova: quello che hai scritto è ancora qui.')
+        setError('Non è partita. Controlla la connessione e riprova. Se la connessione va, forse devi rientrare: copia il testo e ricarica la pagina.')
       } finally {
         setProgress(null)
       }
