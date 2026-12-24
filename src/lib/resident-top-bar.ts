@@ -7,14 +7,16 @@
  * (manutenzioni/page.tsx), così le due barre dicono la stessa cosa.
  */
 
-// Solo queste route, a percorso esatto. Manutenzioni, fascicolo e profilo montano
+// Queste route, a percorso esatto. Manutenzioni, fascicolo e profilo montano
 // la loro barra nella pagina (MaintenanceHeader); la guida e
 // /profilo/dati-personali hanno un header proprio. Una barra sola per route.
-const TOP_BAR_PATHS = new Set(['/', '/documenti'])
+const TOP_BAR_PATHS = new Set(['/', '/documenti', '/segnalazioni', '/chiedi'])
+// Anche nuova segnalazione e dettaglio: non hanno una barra loro.
+const TOP_BAR_PREFIX = '/segnalazioni/'
 
 export function showsResidentTopBar(pathname: string): boolean {
   const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
-  return TOP_BAR_PATHS.has(normalized)
+  return TOP_BAR_PATHS.has(normalized) || normalized.startsWith(TOP_BAR_PREFIX)
 }
 
 export type TopBarSubtitleInput =
