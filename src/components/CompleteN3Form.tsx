@@ -31,7 +31,7 @@ const NotFound = () => <p className="mt-1 text-xs text-neutral-500">Non trovato 
  * Completamento di una voce condominiale. Il rapporto si può far leggere: i
  * campi si riempiono, ma niente si salva finché la persona non conferma.
  */
-export function CompleteN3Form({ itemId, residenceId, onDone }: { itemId: string; residenceId: string; onDone: () => void }) {
+export function CompleteN3Form({ itemId, residenceId, canRead, onDone }: { itemId: string; residenceId: string; canRead: boolean; onDone: () => void }) {
   const router = useRouter()
   const { showToast } = useToast()
   const fid = useId()
@@ -129,7 +129,7 @@ export function CompleteN3Form({ itemId, residenceId, onDone }: { itemId: string
           onChange={e => { const f = e.target.files?.[0] ?? null; pickFile(f); if (f && f.size > REPORT_MAX_BYTES) e.target.value = '' }}
           className="w-full text-sm text-neutral-600 cursor-pointer file:mr-3 file:h-11 md:file:h-9 file:px-4 file:rounded-lg file:border file:border-solid file:border-border file:text-sm file:font-medium file:bg-surface file:text-neutral-900"
         />
-        {file && !reading && (
+        {canRead && file && !reading && (
           <div>
             <Button type="button" variant="secondary" onClick={read} disabled={isReading || isPending}>
               {isReading

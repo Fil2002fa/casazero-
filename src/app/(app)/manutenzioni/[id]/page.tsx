@@ -318,7 +318,7 @@ export default async function ItemDetailPage({ params }: { params: Params }) {
         {isAdminMode && isAdmin && (status === 'scaduta' || status === 'in_corso') && (
           <div className="bg-surface rounded-xl border border-border p-4 space-y-3">
             <p className="text-sm font-medium text-text-primary">Gestione amministratore</p>
-            <N3AdminActions itemId={item.id} residenceId={item.residence_id} status={status} />
+            <N3AdminActions itemId={item.id} residenceId={item.residence_id} status={status} canRead={Boolean(process.env.ANTHROPIC_API_KEY?.trim())} />
           </div>
         )}
 

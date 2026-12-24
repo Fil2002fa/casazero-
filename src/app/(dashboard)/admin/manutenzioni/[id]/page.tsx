@@ -227,7 +227,7 @@ export default async function AdminItemDetailPage({ params }: { params: Params }
         {canAct && (
           <div className="bg-surface rounded-xl border border-border p-4 space-y-3">
             <p className="text-sm font-medium text-text-primary">Gestione amministratore</p>
-            <N3AdminActions itemId={item.id} residenceId={item.residence_id} status={effectiveStatus} />
+            <N3AdminActions itemId={item.id} residenceId={item.residence_id} status={effectiveStatus} canRead={Boolean(process.env.ANTHROPIC_API_KEY?.trim())} />
           </div>
         )}
 

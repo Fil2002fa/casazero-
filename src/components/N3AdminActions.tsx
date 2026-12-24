@@ -9,9 +9,11 @@ interface Props {
   itemId: string
   residenceId: string
   status: MaintenanceStatus
+  /** Senza chiave AI il pulsante di lettura del rapporto non compare. */
+  canRead: boolean
 }
 
-export function N3AdminActions({ itemId, residenceId, status }: Props) {
+export function N3AdminActions({ itemId, residenceId, status, canRead }: Props) {
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const [showCompleteForm, setShowCompleteForm] = useState(false)
@@ -41,7 +43,7 @@ export function N3AdminActions({ itemId, residenceId, status }: Props) {
 
   if (status === 'in_corso') {
     if (showCompleteForm) {
-      return <CompleteN3Form itemId={itemId} residenceId={residenceId} onDone={() => setShowCompleteForm(false)} />
+      return <CompleteN3Form itemId={itemId} residenceId={residenceId} canRead={canRead} onDone={() => setShowCompleteForm(false)} />
     }
 
     return (

@@ -18,7 +18,7 @@ Sul ramo `claude/lab` ci sono sei funzionalità prese da prodotti concorrenti, p
 - `supabase/migrations/062_document_texts.sql`: testo dei PDF e contatore delle risposte AI, solo service_role
 - `src/lib/tickets.ts`, `tickets.server.ts`: regole pure, lettura e avvisi
 - `src/lib/unit-sheet.ts`, `report-reading.ts`, `ai-quote.ts`, `house-search.ts`, `house-sources.server.ts`, `pdf-text.server.ts`
-- `src/lib/use-safe-transition.ts`: evita il pulsante fermo su "Invio…"
+- `src/components/RenderNudge.tsx`: evita il pulsante fermo su "Invio…" in tutta l'app
 ### Modificati (principali)
 - Home residente, barra residente, sidebar, tabella unità, `N3AdminActions.tsx`, `completeN3` (avvisa se il verbale non si allega)
 - `next.config.ts`: `serverExternalPackages: ['pdfjs-dist']`
@@ -43,7 +43,6 @@ Sul ramo `claude/lab` ci sono sei funzionalità prese da prodotti concorrenti, p
 - `verify:features` non eseguito: servono le credenziali del database
 - Qualità delle risposte AI vere: manca una chiave API, provata solo con risposte finte
 - Supabase vero (Auth, Storage, URL firmati), Vercel, email reali, telefono reale
-- I moduli già presenti prima di questo lavoro usano ancora `useTransition` semplice: possono avere lo stesso blocco. Non misurato
 
 ## Prossimi passi
 1. Filippo decide sul database di prova separato, poi si applicano lì tutte le migrazioni e i dati inventati
@@ -56,5 +55,5 @@ Sul ramo `claude/lab` ci sono sei funzionalità prese da prodotti concorrenti, p
 - Per quanto tempo si tengono foto e segnalazioni chiuse?
 
 ## Leggi emerse (candidate per CLAUDE.md)
-- **Regole di codice**: "Nei moduli client che aspettano una server action o una navigazione usare `useSafeTransition` (`src/lib/use-safe-transition.ts`), non `useTransition`. In produzione il risultato può arrivare senza che React ridisegni: misurati 22 blocchi su 160 azioni prima, 0 su 160 dopo. In sviluppo non si vede."
+- Regola su `useSafeTransition`: SUPERATA, vedi `HANDOFF_prova_sul_pc_12_25.md`.
 - **Invarianti**: "Un testo prodotto dall'AI si mostra solo con la frase della fonte, e la frase va ritrovata nel documento dal codice (`src/lib/ai-quote.ts`), mai dall'AI."
