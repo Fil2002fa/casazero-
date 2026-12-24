@@ -11,6 +11,7 @@ import {
 import { getItemLinkRoles, linkRoleFor } from '@/lib/notification-recipients'
 import { nextDueFrom } from '@/lib/maintenance-due'
 import { todayISO } from '@/lib/maintenance-status'
+import { claimNotification } from '@/lib/notification-dedup'
 import type { CompletionMode } from '@/types/database'
 
 export const runtime = 'nodejs'
@@ -233,13 +234,14 @@ async function notifyUnitMembers(
 
   for (const m of members ?? []) {
     if (type === 'n1_due' && !await allowsResidentEmail(supabase, m.profile_id, 'email_reminders')) continue
-    await supabase.from('notifications').insert({
+    const fresh = await claimNotification(supabase, {
       profile_id: m.profile_id,
       type,
       payload: { item_id: itemId, title, due_date: dueDate },
       channel: 'email',
       status: 'pending',
-    })
+    }, `${type}:${itemId}:${m.profile_id}:${type.endsWith('_reminder') ? todayISO() : dueDate}`)
+    if (!fresh) continue
     const email = await getEmailForProfile(supabase, m.profile_id)
     if (email) {
       const actionUrl = maintenanceItemUrl(APP_URL, linkRoleFor(roles, m.profile_id, 'client'), itemId)
@@ -267,13 +269,14 @@ async function notifyResidenceAdmins(
   const roles = await getItemLinkRoles(supabase, (assignments ?? []).map((a: { profile_id: string }) => a.profile_id), residenceId)
 
   for (const a of assignments ?? []) {
-    await supabase.from('notifications').insert({
+    const fresh = await claimNotification(supabase, {
       profile_id: a.profile_id,
       type,
       payload: { item_id: itemId, title, due_date: dueDate },
       channel: 'email',
       status: 'pending',
-    })
+    }, `${type}:${itemId}:${a.profile_id}:${type.endsWith('_reminder') ? todayISO() : dueDate}`)
+    if (!fresh) continue
     const email = await getEmailForProfile(supabase, a.profile_id)
     if (email) {
       const actionUrl = maintenanceItemUrl(APP_URL, linkRoleFor(roles, a.profile_id, 'admin'), itemId)
