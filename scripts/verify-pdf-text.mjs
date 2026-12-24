@@ -234,16 +234,17 @@ try {
   }
   walk(root)
   const statici = []
-  let dinamici = 0
+  const dinamici = []
   for (const f of files) {
     const src = readFileSync(f, 'utf8')
     if (/^\s*import\s[^;]*?from\s*['"]pdfjs-dist/m.test(src) || /^\s*import\s*['"]pdfjs-dist/m.test(src) || /require\(\s*['"]pdfjs-dist/.test(src)) {
       statici.push(f.replace(root, 'src/'))
     }
-    if (/import\(\s*['"]pdfjs-dist/.test(src)) dinamici++
+    if (/import\(\s*['"]pdfjs-dist/.test(src)) dinamici.push(f.replace(root, 'src/').replaceAll('\\', '/').replace(/\/+/g, '/'))
   }
   check('nessun import statico di pdfjs-dist in src', statici, [])
-  check('un solo import dinamico di pdfjs-dist in src', dinamici, 1)
+  // Due e non di più: il browser e il server (build per Node). Chi legge un PDF passa da uno dei due.
+  check('import dinamico di pdfjs-dist solo nei due lettori', dinamici.sort(), ['src/lib/pdf-text.server.ts', 'src/lib/pdf-text.ts'])
 }
 
 console.log(`\n${eseguiti - fallimenti}/${eseguiti} casi ok`)
