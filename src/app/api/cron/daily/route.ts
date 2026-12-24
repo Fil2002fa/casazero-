@@ -98,12 +98,20 @@ export async function GET(req: NextRequest) {
       if (mode === 'promemoria') {
         // Promemoria: avanza la scadenza e notifica (non diventa mai 'scaduta')
         if (item.status === 'in_attesa') {
-          await supabase
+          // B42: si salta direttamente alla prima data futura, così dopo dei
+          // giorni di buco non parte un promemoria a ogni run.
+          let next = nextDueFrom(dueDate, effectiveFreq)
+          for (let n = 2; next <= today && effectiveFreq > 0; n++) next = nextDueFrom(dueDate, effectiveFreq * n)
+          // B40: avvisa solo il run che sposta davvero la data.
+          const { data: claimed } = await supabase
             .from('maintenance_items')
-            .update({ next_due_date: nextDueFrom(dueDate, effectiveFreq) })
+            .update({ next_due_date: next })
             .eq('id', item.id)
+            .eq('next_due_date', dueDate)
+            .select('id')
+          if (!claimed?.length) continue
 
-          const shouldNotify = await checkDedup(supabase, item.id, 0, 'n1_due')
+          const shouldNotify = await checkDedup(supabase, item.id, 0, ['n1_due'])
           if (shouldNotify && item.unit_id) {
             await notifyUnitMembers(supabase, item.unit_id, item.residence_id, item.id, 'n1_due', tpl.title, dueDate, actionUrl => ({
               subject: `Manutenzione consigliata: "${tpl.title}"`,
@@ -116,11 +124,14 @@ export async function GET(req: NextRequest) {
       }
 
       if (item.status === 'in_attesa') {
-        // Marca come scaduta
-        await supabase
+        // Marca come scaduta. B40: se un altro run l'ha già fatto, non si riavvisa.
+        const { data: claimed } = await supabase
           .from('maintenance_items')
           .update({ status: 'scaduta' })
           .eq('id', item.id)
+          .eq('status', 'in_attesa')
+          .select('id')
+        if (!claimed?.length) continue
 
         // Notifica iniziale
         if (mode === 'residente' && item.unit_id) {
@@ -142,7 +153,7 @@ export async function GET(req: NextRequest) {
         // Solleciti: residente ogni 14 giorni, amministratore ogni 30 giorni
         const intervalDays = mode === 'residente' ? 14 : 30
         const reminderType = mode === 'residente' ? 'n2_reminder' : 'n3_reminder'
-        const shouldRemind = await checkDedup(supabase, item.id, intervalDays, reminderType)
+        const shouldRemind = await checkDedup(supabase, item.id, intervalDays, [reminderType, mode === 'residente' ? 'n2_due' : 'n3_due'])
         if (!shouldRemind) continue
 
         if (mode === 'residente' && item.unit_id) {
@@ -175,14 +186,14 @@ async function checkDedup(
   supabase: any,
   itemId: string,
   intervalDays: number,
-  type: string
+  types: string[]
 ): Promise<boolean> {
   if (intervalDays === 0) return true
   const cutoff = new Date(Date.now() - intervalDays * 86400000).toISOString()
   const { count } = await supabase
     .from('notifications')
     .select('id', { count: 'exact', head: true })
-    .eq('type', type)
+    .in('type', types)
     .filter('payload->>item_id', 'eq', itemId)
     .gte('created_at', cutoff)
   return (count ?? 0) === 0
