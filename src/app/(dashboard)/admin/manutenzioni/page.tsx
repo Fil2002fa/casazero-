@@ -1,3 +1,4 @@
+import { addDaysISO, SOON_WINDOW_DAYS } from '@/lib/maintenance-list'
 import type { Metadata } from 'next'
 import { createClient } from '@/lib/supabase/server'
 import { requireRole } from '@/lib/auth'
@@ -58,7 +59,9 @@ function dueLabel(bucket: ActivityBucket, nextDueDate: string | null, today: str
   if (nextDueDate === null) return null
   switch (bucket) {
     case 'in_ritardo': return `scaduta il ${formatDate(nextDueDate)}`
-    case 'in_corso':   return `presa in carico · scaduta il ${formatDate(nextDueDate)}`
+    case 'in_corso':   return nextDueDate < today
+      ? `presa in carico · scaduta il ${formatDate(nextDueDate)}`
+      : `presa in carico · scadenza ${formatDate(nextDueDate)}`
     case 'in_arrivo':  return formatRelativeDue(nextDueDate, today)
   }
 }
@@ -74,6 +77,8 @@ function toRow(item: ItemRow, today: string): ActivityRow {
     obligationType: resolveObligationType(item),
     bucket,
     dueLabel: dueLabel(bucket, item.next_due_date, today),
+    canTake: bucket === 'in_ritardo' ||
+      (bucket === 'in_arrivo' && item.next_due_date !== null && item.next_due_date <= addDaysISO(today, SOON_WINDOW_DAYS)),
   }
 }
 

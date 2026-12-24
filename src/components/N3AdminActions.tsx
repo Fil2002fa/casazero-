@@ -33,7 +33,7 @@ export function N3AdminActions({ itemId, residenceId, status }: Props) {
     })
   }
 
-  if (status === 'scaduta') {
+  if (status === 'scaduta' || status === 'in_attesa') {
     return (
       <div className="space-y-2">
         {error && <p className="text-sm text-semantic-red">{error}</p>}

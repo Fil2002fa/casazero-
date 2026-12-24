@@ -22,6 +22,8 @@ export type ActivityRow = {
   bucket: ActivityBucket
   /** Testo già formattato dal server ("scaduta il …", "tra 6 giorni · …"); null se senza data. */
   dueLabel: string | null
+  /** Scaduta, o in scadenza entro la finestra di preavviso. */
+  canTake: boolean
 }
 
 // 'in_attesa_consegna' prende il badge neutro 'in_attesa': non esiste uno
@@ -68,7 +70,7 @@ export function ManutenzioniTable({ rows }: { rows: ActivityRow[] }) {
               {r.dueLabel ?? '—'}
             </TableCell>
             <TableCell className="text-right">
-              {r.bucket === 'in_ritardo' && <TakeChargeAction itemId={r.id} />}
+              {r.canTake && <TakeChargeAction itemId={r.id} />}
             </TableCell>
           </TableRow>
         ))}

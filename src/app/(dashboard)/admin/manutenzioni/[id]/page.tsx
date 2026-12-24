@@ -1,3 +1,4 @@
+import { addDaysISO, SOON_WINDOW_DAYS } from '@/lib/maintenance-list'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
@@ -118,7 +119,9 @@ export default async function AdminItemDetailPage({ params }: { params: Params }
   const canAct =
     profile.role === 'admin' &&
     resolveCompletionMode(liveItem) === 'amministratore' &&
-    (overdueNow || isInCorso(liveItem))
+    (overdueNow || isInCorso(liveItem) ||
+      // Presa in carico anticipata: stessa finestra dell'email di preavviso.
+      (liveItem.next_due_date !== null && liveItem.next_due_date <= addDaysISO(today, SOON_WINDOW_DAYS)))
 
   const formattedDue = item.next_due_date
     ? new Date(item.next_due_date).toLocaleDateString('it-IT', {
@@ -159,7 +162,7 @@ export default async function AdminItemDetailPage({ params }: { params: Params }
               {effectiveStatus === 'scaduta'
                 ? 'Scaduta il '
                 : effectiveStatus === 'in_corso'
-                ? 'Presa in carico · scaduta il '
+                ? (liveItem.next_due_date! < today ? 'Presa in carico · scaduta il ' : 'Presa in carico · scadenza: ')
                 : 'Prossima scadenza: '}
               <strong>{formattedDue}</strong>
             </span>
