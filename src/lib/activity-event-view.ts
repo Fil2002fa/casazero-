@@ -7,7 +7,7 @@ import type { ActivityEvent, ActivityEventType } from '@/types/database'
 import { DOCUMENT_CORRECTED_NEUTRAL_LABEL, documentCorrectionText } from '@/lib/document-overrides'
 import { documentDeletedText, documentFileNotRemovedText } from '@/lib/document-delete'
 import { documentUnitChangeText } from '@/lib/document-unit'
-import { formatUnitLabel } from '@/lib/formatUnitLabel'
+import { unitLabelWithPrefix } from '@/lib/formatUnitLabel'
 import { pluralize } from '@/lib/pluralize'
 
 /**
@@ -92,7 +92,7 @@ function asNumber(value: unknown): number | null {
 export function activityEventSubject(unitId: string | null, unitLabel: string | null): string {
   if (unitId === null) return 'Condominiale'
   if (unitLabel === null) return 'Unità sconosciuta'
-  return `Unità ${formatUnitLabel(unitLabel)}`
+  return unitLabelWithPrefix(unitLabel)
 }
 
 /**

@@ -9,7 +9,7 @@ import { N3AdminActions } from '@/components/N3AdminActions'
 import { StatusBadge, PromemoriaBadge, TypeBadge } from '@/components/ui/Badge'
 import { AwaitingDeliveryNote } from '@/components/AwaitingDelivery'
 import type { MaintenanceStatus, CompletionMode, ItemActivation, ObligationType } from '@/types/database'
-import { formatUnitLabel } from '@/lib/formatUnitLabel'
+import { unitLabelWithPrefix } from '@/lib/formatUnitLabel'
 import { formatRegisteredBy } from '@/lib/formatRegisteredBy'
 import {
   isOverdueLive, isInCorso, resolveLiveStatus, resolveCompletionMode, resolveObligationType, resolveFrequencyMonths,
@@ -181,7 +181,7 @@ export default async function AdminItemDetailPage({ params }: { params: Params }
           </Link>
           <p className="text-[13px] font-medium text-neutral-500 mt-3 mb-1">Ambito</p>
           <p className="text-sm text-neutral-900">
-            {item.units?.label ? `Unità ${formatUnitLabel(item.units.label)}` : 'Condominiale'}
+            {item.units?.label ? unitLabelWithPrefix(item.units.label) : 'Condominiale'}
           </p>
         </div>
 
