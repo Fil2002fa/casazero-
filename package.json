@@ -9,6 +9,7 @@
     "dev": "next dev",
     "lab": "node scripts/lab/start.mjs",
     "lab:nuovo": "node scripts/lab/start.mjs --nuovo",
+    "lab:prove": "node scripts/lab/prove.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
@@ -85,6 +86,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "^15.3.3",
+    "playwright-core": "1.56",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

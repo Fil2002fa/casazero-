@@ -10,6 +10,7 @@ coverage/
 .next/
 .next-lab/
 .lab/
+.lab-prove/
 out/
 
 # production

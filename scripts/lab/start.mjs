@@ -13,11 +13,13 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PGlite, types } from '@electric-sql/pglite'
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto'
+import { alignCatalog } from './catalogo.mjs'
 import { ids, seed } from './seed.mjs'
 import { startSupabase } from './supabase.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
-const LAB = path.join(ROOT, '.lab'), DATA = path.join(LAB, 'db'), FILES = path.join(LAB, 'files'), REPORT = path.join(LAB, 'rapporto-ascensore.pdf'), READY = path.join(LAB, 'pronto.txt')
+// Le prove automatiche usano una cartella loro: non toccano quello che si è provato a mano.
+const LAB = path.join(ROOT, process.env.CZ_LAB_DIR || '.lab'), DATA = path.join(LAB, 'db'), FILES = path.join(LAB, 'files'), REPORT = path.join(LAB, 'rapporto-ascensore.pdf'), READY = path.join(LAB, 'pronto.txt')
 const API = 54399, APP = 3100
 // L'app gira su "localhost" perché Next riscrive così gli indirizzi dei suoi rimandi.
 const API_URL = `http://127.0.0.1:${API}`, APP_URL = `http://localhost:${APP}`, START_URL = `http://localhost:${API}`
@@ -54,6 +56,7 @@ if (fresh) {
   // Il catalogo iniziale (seed.sql) va dopo la 002, come nella storia del progetto.
   const files = [...migrations.slice(0, 2).map(f => path.join(SQL_DIR, f)), path.join(ROOT, 'supabase/seed.sql'), ...migrations.slice(2).map(f => path.join(SQL_DIR, f))]
   for (const f of files) {
+    if (path.basename(f).startsWith('056_')) await alignCatalog(db) // i testi della 056 cercano gli id veri
     try { await db.exec(fs.readFileSync(f, 'utf8')) } catch (e) {
       // Alcune migrazioni vecchie dipendono da parti di Supabase che qui non esistono.
       await db.exec('ROLLBACK').catch(() => {})
@@ -94,7 +97,7 @@ if (!dev) {
 const next = spawn(process.execPath, [NEXT, dev ? 'dev' : 'start', '-p', String(APP), '-H', 'localhost'], { cwd: ROOT, stdio: 'inherit', env })
 console.log(`\n  Apri nel browser:  ${START_URL}\n  Da lì scegli con chi entrare. AI: ${ai ? 'attiva' : 'spenta'}. Per chiudere: Ctrl+C\n`)
 // Sul PC il browser si apre da solo appena l'app risponde.
-if (process.platform === 'win32' || process.platform === 'darwin') {
+if (!process.env.CZ_LAB_DIR && (process.platform === 'win32' || process.platform === 'darwin')) {
   for (let i = 0; i < 60; i++) {
     if (await fetch(`${APP_URL}/auth/login`).then(r => r.ok, () => false)) {
       if (process.platform === 'win32') spawn('cmd', ['/c', 'start', '', START_URL], { stdio: 'ignore', detached: true }).unref()

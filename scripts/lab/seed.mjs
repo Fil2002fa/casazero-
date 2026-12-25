@@ -62,5 +62,7 @@ export async function seed({ db, files, report }) {
   await add(...anna, 'parti_comuni', 'Garage comune', 'Acqua dal soffitto del garage vicino al posto 1')
   await add(...paolo, 'parti_comuni', 'Garage comune', 'Gocciola vicino al mio posto auto numero 2')
   await add(...giulia, 'parti_comuni', 'Ascensore', 'La luce della cabina non va')
+  // Due voci comuni già in ritardo: l'amministratore ha qualcosa da prendere in carico.
+  await q(`update maintenance_items i set next_due_date=current_date-12, status='scaduta' from maintenance_templates t where t.id=i.template_id and t.title in ('Verifica lucernari','Verifica linee vita') and i.residence_id=$1`, [ids.R1])
   await q(`update maintenance_items i set status='in_corso' from maintenance_templates t where t.id=i.template_id and t.title like 'Manutenzione ordinaria ascensore%' and i.residence_id=$1`, [ids.R1])
 }

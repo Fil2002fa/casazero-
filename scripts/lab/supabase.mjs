@@ -40,10 +40,12 @@ function relOf(M, table, node) {
 function lit(M, table, col, v, q) { const t = M.cols[table]?.[col]; if (!t) throw Object.assign(new Error(`colonna ${table}.${col} inesistente`), { status: 400, code: '42703' }); return `${q.p(v)}::${t.d === 'ARRAY' ? t.u.slice(1) + '[]' : t.d === 'USER-DEFINED' ? 'public.' + t.u : t.u}` }
 function cond(M, table, a, col, expr, q) {
   let neg = false; if (expr.startsWith('not.')) { neg = true; expr = expr.slice(4) }
-  const i = expr.indexOf('.'), op = expr.slice(0, i), v = expr.slice(i + 1), c = `${a}.${id(col)}`
+  const i = expr.indexOf('.'), op = expr.slice(0, i), v = expr.slice(i + 1)
+  // payload->>chiave: confronto sul testo dentro un campo jsonb.
+  const j = /^(\w+)->>(\w+)$/.exec(col), c = j ? `(${a}.${id(j[1])}->>'${j[2]}')` : `${a}.${id(col)}`
   const ops = { eq: '=', neq: '<>', gt: '>', gte: '>=', lt: '<', lte: '<=' }
   let s
-  if (ops[op]) s = `${c} ${ops[op]} ${lit(M, table, col, v, q)}`
+  if (ops[op]) s = `${c} ${ops[op]} ${j ? q.p(v) : lit(M, table, col, v, q)}`
   else if (op === 'is') s = `${c} IS ${{ null: 'NULL', true: 'TRUE', false: 'FALSE' }[v]}`
   else if (op === 'in') { const xs = splitTop(v.slice(1, -1)).map(x => x.replace(/^"|"$/g, '')); s = xs.length ? `${c} IN (${xs.map(x => lit(M, table, col, x, q)).join(',')})` : 'false' }
   else if (op === 'like' || op === 'ilike') s = `${c}::text ${op} ${q.p(v.replaceAll('*', '%'))}`

@@ -8,7 +8,7 @@ const __dirname = dirname(__filename)
 const compat = new FlatCompat({ baseDirectory: __dirname })
 
 const eslintConfig = [
-  { ignores: ['.next-lab/**', '.lab/**'] },
+  { ignores: ['.next-lab/**', '.lab/**', '.lab-prove/**'] },
   ...compat.extends('next/core-web-vitals', 'next/typescript'),
 ]
 

@@ -1,0 +1,49 @@
+# Prova l'app intera su Windows vero, una persona alla volta, con dati inventati.
+# Solo sul ramo di prova. Nessun segreto e nessun database: gira tutto dentro il runner.
+name: prova-windows
+
+on:
+  push:
+    branches: [claude/lab]
+    paths-ignore: ['docs/**']
+
+concurrency:
+  group: prova-windows
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  prova:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Tutte le persone
+        run: npm run lab:prove
+      - name: Doppio clic su prova.cmd
+        shell: pwsh
+        run: |
+          $p = Start-Process cmd -ArgumentList '/c', 'prova.cmd' -PassThru -RedirectStandardOutput cmd.log -RedirectStandardError cmd-err.log
+          for ($i = 0; $i -lt 150; $i++) {
+            Start-Sleep 2
+            try { $r = Invoke-WebRequest http://localhost:54399 -UseBasicParsing -TimeoutSec 3; $a = Invoke-WebRequest http://localhost:3100/auth/login -UseBasicParsing -TimeoutSec 5; break } catch { }
+          }
+          Get-Content cmd.log -Tail 25
+          if (-not $a -or $r.Content -notmatch 'Con chi vuoi entrare') { Write-Host '::error title=prova.cmd::non parte'; exit 1 }
+          Write-Host '::notice title=prova.cmd::parte e risponde'
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: errori-windows
+          path: |
+            .lab-prove/errori
+            .lab-prove/app.log
+            .lab-prove/esito.json
+          include-hidden-files: true
