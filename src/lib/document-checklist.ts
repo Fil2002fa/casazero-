@@ -396,5 +396,7 @@ export async function computeResidenceChecklist(
     else c.missing++
   }
 
+  // Il dettaglio tecnico è per chi sviluppa; a schermo va una frase sola.
+  if (warnings.length > 0) console.warn('[checklist]', warnings.join('; '))
   return { available: true, expectations, counts, warnings }
 }

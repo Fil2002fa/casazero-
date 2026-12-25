@@ -31,17 +31,22 @@ export default async function ResidenceFascicoloPage({ params }: { params: Param
   await requireRole(['admin', 'super_admin'], '/admin/manutenzioni')
   const supabase = await createClient()
 
-  const { data: residence } = await supabase
+  const { data: residence, error: residenceError } = await supabase
     .from('residences')
     .select('id, name')
     .eq('id', residenceId)
-    .single()
+    .maybeSingle()
 
+  // 22P02: indirizzo con un id malformato, cioè pagina inesistente.
+  if (residenceError && residenceError.code !== '22P02') {
+    console.error('[fascicolo] lettura residenza fallita', { residenceId, error: residenceError })
+    throw new Error('Lettura residenza fallita')
+  }
   if (!residence) notFound()
 
   // Fascicolo = fonte legale, non il piano: nessun filtro su activation_status.
   // I completamenti di voci oggi archiviate restano visibili qui (piano ≠ fascicolo).
-  const { data: rawCompletions } = await supabase
+  const { data: rawCompletions, error: completionsError } = await supabase
     .from('completions')
     .select(`
       id, completed_at, unit_id, performed_by_name,
@@ -52,6 +57,7 @@ export default async function ResidenceFascicoloPage({ params }: { params: Param
     .eq('residence_id', residenceId)
     .order('completed_at', { ascending: false })
 
+  if (completionsError) console.error('[fascicolo] lettura completamenti fallita', { residenceId, error: completionsError })
   const completions = (rawCompletions ?? []) as unknown as CompletionRow[]
 
   return (
@@ -72,7 +78,13 @@ export default async function ResidenceFascicoloPage({ params }: { params: Param
         className="mb-6"
       />
 
-      {completions.length === 0 ? (
+      {completionsError ? (
+          // Mai "nessun completamento" per un guasto: è il registro legale.
+          <div role="alert" className="bg-surface rounded-xl border border-border p-8 text-center">
+            <p className="text-sm font-medium text-text-primary">Il fascicolo non si carica in questo momento</p>
+            <p className="text-xs text-text-secondary mt-1">Le registrazioni non sono perse. Ricarica la pagina tra poco.</p>
+          </div>
+        ) : completions.length === 0 ? (
           <div className="bg-surface rounded-xl border border-border p-8 text-center">
             <p className="text-sm font-medium text-text-primary">Nessun completamento registrato</p>
             <p className="text-xs text-text-secondary mt-1">

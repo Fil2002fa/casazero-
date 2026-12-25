@@ -88,9 +88,9 @@ export function CommonDocumentsList({ result, residenceId, unclassifiedCount, ma
         </p>
       )}
       {result.warnings.length > 0 && (
-        <div className="text-xs text-neutral-600 bg-background rounded-lg px-3 py-2 space-y-0.5">
-          {result.warnings.map((w, i) => <p key={i}>{w}</p>)}
-        </div>
+        <p className="text-xs text-text-secondary bg-background rounded-lg px-3 py-2">
+          Questo elenco potrebbe non essere completo: alcune manutenzioni del catalogo sono cambiate.
+        </p>
       )}
 
       {result.rows.length === 0 ? (
