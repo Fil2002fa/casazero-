@@ -13,7 +13,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PGlite, types } from '@electric-sql/pglite'
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto'
-import { alignCatalog } from './catalogo.mjs'
+import { alignCatalog, alignSchema } from './catalogo.mjs'
 import { ids, seed } from './seed.mjs'
 import { startSupabase } from './supabase.mjs'
 
@@ -35,9 +35,9 @@ const free = port => new Promise(ok => { const s = net.createServer().once('erro
 
 for (const port of [API, APP]) if (!(await free(port))) { console.error(`\nLa porta ${port} è già occupata. Se la prova è già aperta in un'altra finestra, chiudila e riprova.\n`); process.exit(1) }
 
-// Le migrazioni sono parte della firma: se cambiano, i dati di prova ripartono.
+// Migrazioni, catalogo e dati inventati fanno la firma: se cambiano, i dati di prova ripartono.
 const migrations = fs.readdirSync(SQL_DIR).filter(f => f.endsWith('.sql')).sort()
-const signature = migrations.map(f => `${f}:${fs.statSync(path.join(SQL_DIR, f)).size}`).join('\n')
+const signature = [...migrations.map(f => path.join(SQL_DIR, f)), ...['boot.sql', 'catalogo.mjs', 'seed.mjs'].map(f => path.join(ROOT, 'scripts/lab', f))].map(f => `${path.basename(f)}:${crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0, 16)}`).join('\n')
 let fresh = process.argv.includes('--nuovo') || !fs.existsSync(READY) || fs.readFileSync(READY, 'utf8') !== signature
 const reset = () => { fs.rmSync(DATA, { recursive: true, force: true }); fs.rmSync(FILES, { recursive: true, force: true }); fs.rmSync(READY, { force: true }) }
 if (fresh) reset()
@@ -64,6 +64,7 @@ if (fresh) {
     }
   }
 }
+if (fresh) await alignSchema(db)
 await db.exec('SET search_path = public, extensions')
 if (fresh) { await seed({ db, files: FILES, report: REPORT }); fs.writeFileSync(READY, signature) }
 

@@ -9,7 +9,7 @@ if errorlevel 1 (
 )
 if not exist node_modules\@electric-sql (
   echo Installo quello che serve, solo la prima volta...
-  call npm install --no-audit --no-fund
+  call npm ci --no-audit --no-fund
   if errorlevel 1 (
     echo Installazione non riuscita. Manda a Claude le righe qui sopra.
     pause

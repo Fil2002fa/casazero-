@@ -55,3 +55,10 @@ export async function alignCatalog(db) {
   await db.query('update public.maintenance_templates set is_active = false where not (id = any($1::uuid[]))', [VOCI.map(v => v[0])])
   await db.exec('COMMIT')
 }
+
+/** Differenze note fra le migrazioni e il database vero (vedi B50 nel backlog). */
+export async function alignSchema(db) {
+  // Una residenza ha un solo amministratore: il vincolo esiste solo sul database vero.
+  await db.exec(`ALTER TABLE public.admin_assignments DROP CONSTRAINT IF EXISTS admin_assignments_profile_id_residence_id_key;
+    ALTER TABLE public.admin_assignments ADD CONSTRAINT admin_assignments_residence_id_key UNIQUE (residence_id);`)
+}
