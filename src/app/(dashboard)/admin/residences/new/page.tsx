@@ -176,7 +176,7 @@ export default function NewResidencePage() {
   return (
     <>
       <div className="flex items-center gap-3 mb-6">
-        <Link href="/admin/residences" className="text-text-secondary p-1 -ml-1 rounded-lg">
+        <Link href="/admin/residences" aria-label="Torna alle residenze" className="text-text-secondary p-1 -ml-1 rounded-lg">
           <ChevronLeft className="w-5 h-5" strokeWidth={1.6} />
         </Link>
         <div>

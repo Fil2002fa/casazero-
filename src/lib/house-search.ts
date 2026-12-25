@@ -28,6 +28,8 @@ export type SearchSource = {
 
 export type Passage = { source: Omit<SearchSource, 'pages'>; page: number | null; text: string; score: number }
 
+const PLAN_WEIGHT = 0.6
+
 const STOP = new Set(('a ad ai al alla alle allo anche avere c che chi ci come con cosa cui da dai dal dalla dalle de dei del della delle dello devo di do dove e ed era essere fa faccio fare ha hanno ho i il in io l la le li lo ma me mi mia mie miei mio nei nel nella nelle no non o ogni per perche piu posso puo qual quale quali quando quanta quante quanti quanto questa questo se sei si sia sono su sua sul sulla suo tra tu tua tuo un una uno vi trovo trova devono serve servono casa quanto').split(' '))
 
 /** Parole con cui la stessa cosa è chiamata da chi abita e da chi scrive i manuali. */
@@ -111,8 +113,9 @@ export function searchPassages(question: string, sources: readonly SearchSource[
       score += t.weight * idf[k] * ((b > 0 ? 1 + Math.log(b) : 0) + (h > 0 ? 0.8 : 0))
     })
     if (score === 0) return []
-    // Chi contiene più parole della domanda vince su chi ne ripete una sola.
-    return [{ source: i.source, page: i.page, text: i.text, score: score * (0.5 + hits / Math.max(1, written)) }]
+    // Chi contiene più parole della domanda vince su chi ne ripete una sola. A parità
+    // passa prima il documento: spiega come si fa, il piano dice solo quando.
+    return [{ source: i.source, page: i.page, text: i.text, score: score * (0.5 + hits / Math.max(1, written)) * (i.source.kind === 'piano' ? PLAN_WEIGHT : 1) }]
   }).sort((a, b) => b.score - a.score)
 
   const best = scored[0]?.score ?? 0

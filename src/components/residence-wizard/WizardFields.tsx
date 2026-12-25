@@ -1,4 +1,4 @@
-import { forwardRef, type ReactNode } from 'react'
+import { forwardRef, useId, type ReactNode } from 'react'
 import { DateField } from '@/components/DateField'
 
 export function Field({
@@ -9,13 +9,15 @@ export function Field({
   // Sotto il campo: nella revisione da documento, stato/confidenza/citazione.
   note?: ReactNode
 }) {
+  const fieldId = useId()
   return (
     <div>
-      <label className="text-xs text-text-secondary mb-1 block">{label}</label>
+      <label htmlFor={fieldId} className="text-xs text-text-secondary mb-1 block">{label}</label>
       {type === 'date' ? (
-        <DateField name={name} required={required} defaultValue={defaultValue} />
+        <DateField id={fieldId} name={name} required={required} defaultValue={defaultValue} />
       ) : (
         <input
+          id={fieldId}
           type={type}
           name={name}
           placeholder={placeholder}
@@ -36,10 +38,12 @@ export const GenField = forwardRef<HTMLInputElement, {
   { label, value, onChange, placeholder, type = 'text', min, max, hint },
   ref
 ) {
+  const fieldId = useId()
   return (
     <div>
-      <label className="text-xs text-text-secondary mb-1 block">{label}</label>
+      <label htmlFor={fieldId} className="text-xs text-text-secondary mb-1 block">{label}</label>
       <input
+        id={fieldId}
         ref={ref}
         type={type}
         value={value}

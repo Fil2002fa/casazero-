@@ -377,7 +377,8 @@ export function UnitsManager({
                       <p className="text-sm md:text-[15px] font-medium text-text-primary">{formatUnitLabel(unit.label, unit.floor)}</p>
                       <button
                         onClick={e => { e.stopPropagation(); setEditingUnitId(unit.id); setEditLabel(unit.label) }}
-                        className="p-0.5 rounded text-text-secondary hover:text-text-primary transition-colors"
+                        aria-label={`Rinomina ${formatUnitLabel(unit.label, unit.floor)}`}
+                        className="p-1.5 rounded text-text-secondary hover:text-text-primary transition-colors"
                       >
                         <Pencil className="w-3 h-3" />
                       </button>
