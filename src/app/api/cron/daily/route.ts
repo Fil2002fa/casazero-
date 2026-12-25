@@ -120,12 +120,13 @@ export async function GET(req: NextRequest) {
           let next = nextDueFrom(dueDate, effectiveFreq)
           for (let n = 2; next <= today && effectiveFreq > 0; n++) next = nextDueFrom(dueDate, effectiveFreq * n)
           // B40: avvisa solo il run che sposta davvero la data.
-          const { data: claimed } = await supabase
+          const { data: claimed, error: claimError } = await supabase
             .from('maintenance_items')
             .update({ next_due_date: next })
             .eq('id', item.id)
             .eq('next_due_date', dueDate)
             .select('id')
+          if (claimError) throw claimError
           if (!claimed?.length) continue
 
           const shouldNotify = await checkDedup(supabase, item.id, 0, ['n1_due'])
@@ -142,12 +143,13 @@ export async function GET(req: NextRequest) {
 
       if (item.status === 'in_attesa') {
         // Marca come scaduta. B40: se un altro run l'ha già fatto, non si riavvisa.
-        const { data: claimed } = await supabase
+        const { data: claimed, error: claimError } = await supabase
           .from('maintenance_items')
           .update({ status: 'scaduta' })
           .eq('id', item.id)
           .eq('status', 'in_attesa')
           .select('id')
+        if (claimError) throw claimError
         if (!claimed?.length) continue
 
         // Notifica iniziale
@@ -207,12 +209,15 @@ async function checkDedup(
 ): Promise<boolean> {
   if (intervalDays === 0) return true
   const cutoff = new Date(Date.now() - intervalDays * 86400000).toISOString()
-  const { count } = await supabase
+  const { count, error } = await supabase
     .from('notifications')
     .select('id', { count: 'exact', head: true })
     .in('type', types)
     .filter('payload->>item_id', 'eq', itemId)
     .gte('created_at', cutoff)
+  // Lettura fallita: non si sa se l'avviso è già partito. Meglio saltare un giorno
+  // (il chiamante lo conta fra gli errori) che riscrivere alla persona ogni notte.
+  if (error) throw error
   return (count ?? 0) === 0
 }
 
@@ -236,11 +241,12 @@ async function notifyUnitMembers(
   dueDate: string,
   buildContent: EmailBuilder,
 ) {
-  const { data: members } = await supabase
+  const { data: members, error: membersError } = await supabase
     .from('unit_members')
     .select('profile_id')
     .eq('unit_id', unitId)
     .is('ended_at', null)
+  if (membersError) throw membersError
 
   // Ruolo di ripiego 'client': un membro di unità è un residente. Vale solo se
   // la lettura dei ruoli fallisce (già loggata); altrimenti conta l'accesso
