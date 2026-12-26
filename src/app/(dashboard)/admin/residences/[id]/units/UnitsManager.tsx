@@ -402,6 +402,13 @@ export function UnitsManager({
                 </div>
                 <span className="ml-3 shrink-0 text-text-secondary text-xs">{isExpanded ? '▲' : '▼'}</span>
               </div>
+              <Link
+                href={`/admin/residences/${residenceId}/units/${unit.id}`}
+                aria-label={`Apri la scheda di ${formatUnitLabel(unit.label, unit.floor)}`}
+                className="flex items-center gap-1.5 px-4 border-l border-border text-sm font-medium text-text-primary hover:bg-background focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-brand-dark/20"
+              >
+                <FileText className="w-4 h-4" strokeWidth={1.6} aria-hidden="true" /> Scheda
+              </Link>
             </div>
 
             {/* Contenuto espanso */}
@@ -445,12 +452,6 @@ export function UnitsManager({
 
                 {/* Azioni */}
                 <div className="flex flex-wrap gap-2">
-                  <Link
-                    href={`/admin/residences/${residenceId}/units/${unit.id}`}
-                    className="flex items-center gap-1.5 px-3 py-2 border border-border rounded-lg text-xs text-text-primary bg-surface hover:bg-background"
-                  >
-                    <FileText className="w-3.5 h-3.5" /> Apri la scheda
-                  </Link>
                   {/* Consegna prima dell'invito: da non consegnata, registrare la
                       consegna è l'azione principale e viene per prima. */}
                   {notDelivered && (

@@ -1,14 +1,14 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { FileText, Phone } from 'lucide-react'
+import { ChevronDown, FileText, Phone, Plus } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { requireRole } from '@/lib/auth'
 import { cn } from '@/lib/cn'
 import { PageHeader } from '@/components/PageHeader'
 import { buttonVariants } from '@/components/ui/Button'
 import { UnitLifecycleBadge } from '@/components/UnitLifecycleBadge'
-import { SISTEMA_LABELS, type Sistema } from '@/lib/document-classification'
+import { SISTEMI, SISTEMA_LABELS, type Sistema } from '@/lib/document-classification'
 import { loadResidenceDocumentRows } from '@/lib/document-rows.server'
 import { residentDocumentUrl } from '@/lib/resident-documents-view'
 import { formatDateIT } from '@/lib/formatDate'
@@ -17,9 +17,10 @@ import { LIVE_STATUS_FIELDS, LIVE_STATUS_TEMPLATE_FIELDS } from '@/lib/maintenan
 import { normalizeEmbed } from '@/lib/postgrest-embed'
 import { sortQueue } from '@/lib/tickets'
 import { nowIT } from '@/lib/ticket-visits'
-import { unitLifecycleStatus } from '@/lib/unit-utils'
+import { unitHasNoActiveAccount, unitLifecycleStatus } from '@/lib/unit-utils'
 import { buildUnitSheet, type SheetDocument, type SheetItem, type SheetTone } from '@/lib/unit-sheet'
 import { TicketTable } from '../../../../segnalazioni/TicketTable'
+import { DeliveryCard } from './DeliveryCard'
 import { TICKET_LIST_SELECT, toListRow, toTableRow } from '../../../../segnalazioni/rows'
 
 export const metadata: Metadata = { title: 'Scheda unità' }
@@ -30,6 +31,8 @@ type Member = { ended_at: string | null; is_primary: boolean; started_at: string
 const TONE: Record<SheetTone, string> = {
   overdue: 'text-status-overdue', soon: 'text-status-inprogress', calm: 'text-neutral-500', reminder: 'text-status-reminder',
 }
+/** Impianti che di solito stanno dentro casa: se non risulta niente lo si dice, invece di tacere. */
+const IN_HOME: readonly Sistema[] = ['elettrico', 'termico', 'gas', 'idrico_sanitario', 'vmc', 'fotovoltaico', 'spurghi', 'finiture']
 const LINK = 'text-brand-dark underline underline-offset-2 rounded focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand-dark/20'
 
 function Docs({ docs }: { docs: SheetDocument[] }) {
@@ -54,7 +57,7 @@ export default async function SchedaUnitaPage({ params }: { params: Promise<{ id
 
   const { data: unit, error } = await supabase
     .from('units')
-    .select('id, label, floor, delivery_date, residences(name), unit_members!left(ended_at, is_primary, started_at, profiles(full_name, phone))')
+    .select('id, label, floor, delivery_date, residences(name), invites(expires_at, used_at), unit_members!left(ended_at, is_primary, started_at, profiles(full_name, phone))')
     .eq('id', unitId).eq('residence_id', id).maybeSingle()
   if (error && error.code !== '22P02') {
     console.error('[scheda unità] lettura fallita', { unitId, error })
@@ -83,6 +86,8 @@ export default async function SchedaUnitaPage({ params }: { params: Promise<{ id
   const members = (unit.unit_members ?? []) as unknown as Member[]
   const active = members.filter(m => m.ended_at === null)
   const ticketRows = sortQueue(((tickets.data ?? []) as unknown as Record<string, unknown>[]).map(toListRow), now).map(t => toTableRow(t, now))
+  const missing = SISTEMI.filter(x => IN_HOME.includes(x) && !systems.some(y => y.sistema === x))
+  const activeInvites = ((unit.invites ?? []) as { expires_at: string; used_at: string | null }[]).filter(i => !i.used_at && new Date(i.expires_at) > new Date()).length
   const history = (completions.data ?? []).map(c => ({
     id: c.id as string, date: c.completed_at as string, who: c.performed_by_name as string | null,
     title: normalizeEmbed<{ title: string }>(normalizeEmbed<{ maintenance_templates: unknown }>(c.maintenance_items)?.maintenance_templates)?.title ?? 'Manutenzione',
@@ -94,56 +99,49 @@ export default async function SchedaUnitaPage({ params }: { params: Promise<{ id
         back={{ href: `/admin/residences/${id}/units`, label: 'Unità e inviti' }}
         title={unitLabelWithPrefix(unit.label as string)}
         description={[normalizeEmbed<{ name: string }>(unit.residences)?.name, unit.floor !== null ? `Piano ${unit.floor}` : null, unit.delivery_date ? `Consegnata il ${formatDateIT(unit.delivery_date as string)}` : 'Non ancora consegnata'].filter(Boolean).join(' · ')}
-        actions={<UnitLifecycleBadge lifecycle={unitLifecycleStatus(unit.delivery_date as string | null, members)} />}
+        actions={
+          <>
+            <UnitLifecycleBadge lifecycle={unitLifecycleStatus(unit.delivery_date as string | null, members)} />
+            <Link href={`/admin/segnalazioni/nuova?unita=${unitId}`} className={buttonVariants('secondary')}><Plus className="w-4 h-4 mr-2" strokeWidth={1.6} aria-hidden="true" />Nuova segnalazione</Link>
+          </>
+        }
       />
 
       {(failures.length > 0 || docs.error) && (
         <p role="alert" className="bg-surface rounded-xl border border-border p-4 text-sm">Non è stato possibile caricare tutti i dati di questa scheda. Riprova tra poco.</p>
       )}
 
-      <section aria-label="Residenti" className="bg-surface rounded-xl border border-border p-4 lg:p-6">
-        <h2 className="text-sm font-medium text-neutral-900 mb-3">Chi ci abita</h2>
-        {active.length === 0 ? (
-          <p className="text-sm text-neutral-500">Nessun account collegato. <Link href={`/admin/residences/${id}/units`} className={LINK}>Vai agli inviti</Link></p>
-        ) : (
-          <ul className="flex flex-wrap gap-x-8 gap-y-3">
-            {active.map((m, i) => (
-              <li key={i} className="text-sm">
-                <p className="text-neutral-900">{m.profiles?.full_name ?? 'Nome non indicato'}</p>
-                {m.profiles?.phone && (
-                  <a href={`tel:${m.profiles.phone.replace(/[^\d+]/g, '')}`} className={cn(LINK, 'inline-flex items-center gap-2 min-h-11 lg:min-h-6')}>
-                    <Phone className="w-4 h-4" strokeWidth={1.6} aria-hidden="true" />{m.profiles.phone}
-                  </a>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {ticketRows.length > 0 && (
+        <section aria-label="Segnalazioni">
+          <h2 className="text-lg font-semibold text-text-primary mb-3">Segnalazioni</h2>
+          <TicketTable rows={ticketRows} />
+        </section>
+      )}
 
-      <section aria-label="Segnalazioni">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-          <h2 className="text-lg font-semibold text-text-primary">Segnalazioni</h2>
-          <Link href="/admin/segnalazioni/nuova" className={buttonVariants('secondary')}>Registra una richiesta</Link>
-        </div>
-        {ticketRows.length > 0 ? <TicketTable rows={ticketRows} /> : (
-          <p className="bg-surface rounded-xl border border-border px-6 py-6 text-center text-sm text-neutral-500">Nessuna segnalazione da questa unità.</p>
-        )}
-      </section>
-
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem] items-start">
+        <div className="space-y-6 min-w-0">
       <section aria-label="Impianti">
         <h2 className="text-lg font-semibold text-text-primary mb-3">Impianti</h2>
         {systems.length === 0 ? (
           <p className="bg-surface rounded-xl border border-border px-6 py-6 text-center text-sm text-neutral-500">Compaiono qui quando carichi i documenti o parte il piano di manutenzione.</p>
         ) : (
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="bg-surface rounded-xl border border-border divide-y divide-border overflow-hidden">
             {systems.map(s => {
               const suppliers = suppliersOf(s.sistema)
               // L'installatore letto dal documento si mostra solo se non è già un fornitore collegato.
               const unlinked = s.installers.filter(n => !suppliers.some(x => x.name.trim().toLowerCase() === n.trim().toLowerCase()))
               return (
-                <article key={s.sistema} className="bg-surface rounded-xl border border-border p-4 lg:p-6 space-y-4 min-w-0">
-                  <h3 className="text-sm font-medium text-neutral-900">{SISTEMA_LABELS[s.sistema]}</h3>
+                <details key={s.sistema} className="group min-w-0">
+                  <summary className="flex flex-wrap items-center gap-x-4 gap-y-1 min-h-14 px-4 lg:px-6 py-3 cursor-pointer list-none [&::-webkit-details-marker]:hidden hover:bg-background focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-brand-dark/20">
+                    <span className="flex-1 min-w-40">
+                      <span className="block text-sm font-medium text-neutral-900">{SISTEMA_LABELS[s.sistema]}</span>
+                      <span className="block text-xs text-neutral-500">{suppliers.map(x => x.name).join(', ') || unlinked.join(', ') || 'Chi l’ha fatto non è indicato'}</span>
+                    </span>
+                    {s.maintenance[0] && <span className={cn('text-xs tabular-nums', TONE[s.maintenance[0].tone])}>{s.maintenance[0].label}</span>}
+                    <span className="text-xs text-neutral-500">{s.documents.length === 0 ? 'Nessun documento' : s.documents.length === 1 ? '1 documento' : `${s.documents.length} documenti`}</span>
+                    <ChevronDown className="w-4 h-4 text-neutral-500 transition-transform group-open:rotate-180" strokeWidth={1.6} aria-hidden="true" />
+                  </summary>
+                  <div className="px-4 lg:px-6 pb-5 space-y-4">
                   <div>
                     <p className="text-[13px] font-medium text-neutral-500 mb-1">Chi l’ha fatto</p>
                     {suppliers.map(x => (
@@ -175,18 +173,20 @@ export default async function SchedaUnitaPage({ params }: { params: Promise<{ id
                       <p className="text-sm text-neutral-500">Nessuno. <Link href={`/admin/residences/${id}/documenti`} className={LINK}>Carica</Link></p>
                     )}
                   </div>
-                </article>
+                  </div>
+                </details>
               )
             })}
           </div>
         )}
+        {missing.length > 0 && (
+          <p className="mt-3 text-sm text-neutral-500">
+            Non risulta ancora niente su: {missing.map(x => SISTEMA_LABELS[x].replace(/^Impianto /, '').toLowerCase().replace('vmc', 'VMC')).join(', ')}. Se in questa casa c’è, <Link href={`/admin/residences/${id}/documenti`} className={LINK}>carica un documento</Link>.
+          </p>
+        )}
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-2 items-start">
-        <section aria-label="Altri documenti" className="bg-surface rounded-xl border border-border p-4 lg:p-6 min-w-0">
-          <h2 className="text-sm font-medium text-neutral-900 mb-3">Altri documenti</h2>
-          {otherDocuments.length > 0 ? <Docs docs={otherDocuments} /> : <p className="text-sm text-neutral-500">Nessun altro documento.</p>}
-        </section>
+
         <section aria-label="Ultimi interventi" className="bg-surface rounded-xl border border-border p-4 lg:p-6 min-w-0">
           <h2 className="text-sm font-medium text-neutral-900 mb-3">Ultimi interventi registrati</h2>
           {history.length > 0 ? (
@@ -198,6 +198,39 @@ export default async function SchedaUnitaPage({ params }: { params: Promise<{ id
           ) : <p className="text-sm text-neutral-500">Ancora nessun intervento nel fascicolo.</p>}
           <Link href={`/admin/residences/${id}/fascicolo`} className={cn(LINK, 'inline-flex items-center min-h-11 lg:min-h-0 mt-3 text-sm')}>Apri il fascicolo</Link>
         </section>
+        </div>
+
+        <aside className="space-y-6 min-w-0">
+      <section aria-label="Residenti" className="bg-surface rounded-xl border border-border p-4 lg:p-6">
+        <h2 className="text-sm font-medium text-neutral-900 mb-3">Chi ci abita</h2>
+        {active.length === 0 ? (
+          <p className="text-sm text-neutral-500">{unit.delivery_date ? 'Nessun residente. ' : 'Nessun residente. Prima registra la consegna, poi '}<Link href={`/admin/residences/${id}/units`} className={LINK}>{unit.delivery_date ? 'Invitalo da Unità e inviti' : 'invitalo da Unità e inviti'}</Link></p>
+        ) : (
+          <ul className="flex flex-wrap gap-x-8 gap-y-3">
+            {active.map((m, i) => (
+              <li key={i} className="text-sm">
+                <p className="text-neutral-900">{m.profiles?.full_name ?? 'Nome non indicato'}</p>
+                {m.profiles?.phone && (
+                  <a href={`tel:${m.profiles.phone.replace(/[^\d+]/g, '')}`} className={cn(LINK, 'inline-flex items-center gap-2 min-h-11 lg:min-h-6')}>
+                    <Phone className="w-4 h-4" strokeWidth={1.6} aria-hidden="true" />{m.profiles.phone}
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+          <DeliveryCard
+            unit={{ id: unitId, label: unit.label as string, floor: unit.floor as number | null, deliveryDate: unit.delivery_date as string | null }}
+            residenceId={id} appUrl={process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'}
+            hasNoActiveAccount={unitHasNoActiveAccount(members)} activeInviteCount={activeInvites}
+          />
+          <section aria-label="Altri documenti" className="bg-surface rounded-xl border border-border p-4 lg:p-6 min-w-0">
+          <h2 className="text-sm font-medium text-neutral-900 mb-3">Altri documenti</h2>
+          {otherDocuments.length > 0 ? <Docs docs={otherDocuments} /> : <p className="text-sm text-neutral-500">Nessun altro documento.</p>}
+          <Link href={`/admin/residences/${id}/documenti`} className={cn(LINK, 'inline-flex items-center min-h-11 lg:min-h-0 mt-3 text-sm')}>Tutti i documenti della residenza</Link>
+        </section>
+        </aside>
       </div>
     </div>
   )
