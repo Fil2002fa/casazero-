@@ -66,11 +66,6 @@
 .empty strong { display: block; color: #1c312d; margin: 7px 0; }
 .empty svg { margin: auto; }
 .empty .button { background: transparent; color: var(--petrol); margin-top: 12px; }
-.navigation { background: #fff; border-color: #e8ede7; font-family: var(--font-inter), 'Segoe UI', sans-serif; }
-.navigation > div { height: 67px; padding: 8px 10px; }
-.navItem { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; flex: 1; min-height: 44px; font-size: 10px; font-weight: 700; color: #93a19a; }
-.navItem[aria-current='page'] { color: #0b5149; }
-.navItem:focus-visible { outline: 3px solid #a3c9b9; outline-offset: 2px; border-radius: 8px; }
 /* Nella v5 questi elementi usano normal, non l'interlinea base di Tailwind.
    Restano esplicite le interlinee di titoli, lead, badge, note e stato vuoto. */
 .appTop,
@@ -83,8 +78,7 @@
 .groupLabel,
 .cardBody p,
 .metaStrip,
-.registration .button,
-.navItem { line-height: normal; }
+.registration .button { line-height: normal; }
 /* Dettaglio residente: selettori separati per preservare la lista approvata. */
 .detailPage { line-height: normal; overflow-wrap: anywhere; }
 .detailPage summary:focus-visible { outline: 3px solid #a3c9b9; outline-offset: -3px; }
