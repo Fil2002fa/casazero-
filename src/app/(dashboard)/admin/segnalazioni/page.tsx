@@ -8,14 +8,15 @@ import { PageHeader } from '@/components/PageHeader'
 import { buttonVariants } from '@/components/ui/Button'
 import { FilterCounters, type CounterItem } from '@/components/FilterCounters'
 import { pluralize } from '@/lib/pluralize'
-import { QUEUE_LABELS, canHandle, dayIT, queueKey, sortQueue, type QueueKey } from '@/lib/tickets'
+import { QUEUE_LABELS, canHandle, queueKey, sortQueue, type QueueKey } from '@/lib/tickets'
+import { nowIT } from '@/lib/ticket-visits'
 import { TicketTable } from './TicketTable'
 import { TICKET_LIST_SELECT, toListRow, toTableRow, type TicketListRow } from './rows'
 
 export const metadata: Metadata = { title: 'Segnalazioni' }
 
 type Filter = QueueKey | 'aperte' | 'altri'
-const FILTERS: Filter[] = ['aperte', 'in_ritardo', 'da_prendere', 'senza_azione', 'in_corso', 'da_confermare', 'chiuse', 'altri']
+const FILTERS: Filter[] = ['aperte', 'in_ritardo', 'da_prendere', 'da_fare', 'in_corso', 'da_confermare', 'chiuse', 'altri']
 
 export default async function SegnalazioniDashboardPage({ searchParams }: { searchParams: Promise<{ stato?: string; residenza?: string }> }) {
   const profile = await requireRole(['admin', 'super_admin'])
@@ -34,7 +35,7 @@ export default async function SegnalazioniDashboardPage({ searchParams }: { sear
   const all = ((data ?? []) as unknown as Record<string, unknown>[]).map(toListRow)
   const residences = [...new Map(all.map(t => [t.residence_id, t.residenceName])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'it'))
   const residenceId = residences.some(([id]) => id === residenza) ? residenza : undefined
-  const today = dayIT(new Date().toISOString())
+  const now = nowIT()
   const filter: Filter = FILTERS.includes(stato as Filter) ? (stato as Filter) : 'aperte'
 
   // Contatori ed elenco dallo stesso array, con la stessa funzione.
@@ -42,11 +43,11 @@ export default async function SegnalazioniDashboardPage({ searchParams }: { sear
   const mine = scoped.filter(t => canHandle(t, profile.role))
   const others = scoped.filter(t => !canHandle(t, profile.role))
   const matches = (t: TicketListRow, f: Filter) => {
-    const q = queueKey(t, today)
+    const q = queueKey(t, now)
     return f === 'aperte' ? q !== 'chiuse' : q === f
   }
   const listOf = (f: Filter) => (f === 'altri' ? others : mine.filter(t => matches(t, f)))
-  const rows = sortQueue(listOf(filter), today).map(t => toTableRow(t, today))
+  const rows = sortQueue(listOf(filter), now).map(t => toTableRow(t, now))
 
   const href = (f: Filter, r = residenceId) => {
     const q = new URLSearchParams()
@@ -60,12 +61,12 @@ export default async function SegnalazioniDashboardPage({ searchParams }: { sear
   const tabs: { key: Filter; label: string }[] = [
     { key: 'aperte', label: 'Tutte le aperte' },
     { key: 'in_corso', label: 'In corso' },
-    { key: 'da_confermare', label: 'Da confermare' },
+    { key: 'da_confermare', label: QUEUE_LABELS.da_confermare },
     { key: 'chiuse', label: 'Chiuse' },
     ...(others.length > 0 || filter === 'altri' ? [{ key: 'altri' as const, label: isBuilder ? 'Seguite dall’amministratore' : 'Seguite dall’impresa' }] : []),
   ]
   const groups = (groupsResult.data ?? [])
-    .map(g => ({ id: g.id as string, title: g.title as string, open: scoped.filter(t => t.group_id === g.id && queueKey(t, today) !== 'chiuse').length }))
+    .map(g => ({ id: g.id as string, title: g.title as string, open: scoped.filter(t => t.group_id === g.id && queueKey(t, now) !== 'chiuse').length }))
     .filter(g => g.open > 0)
 
   return (
@@ -88,7 +89,7 @@ export default async function SegnalazioniDashboardPage({ searchParams }: { sear
         <>
           <FilterCounters
             label="Cosa richiede attenzione"
-            items={[counter('in_ritardo', 'overdue'), counter('da_prendere', 'inprogress'), counter('senza_azione', 'inprogress')]}
+            items={[counter('in_ritardo', 'overdue'), counter('da_prendere', 'inprogress'), counter('da_fare', 'inprogress')]}
           />
 
           <div className="flex flex-wrap items-center gap-2">

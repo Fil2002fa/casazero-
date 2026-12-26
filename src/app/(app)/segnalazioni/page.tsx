@@ -4,32 +4,31 @@ import { ChevronRight, MessageSquareWarning, Plus } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { requireProfile } from '@/lib/auth'
 import { formatDateIT } from '@/lib/formatDate'
-import { TICKET_SELECT, awaitsConfirmation, dayIT, isOpenTicket, nextStep, ticketTitle, type TicketRow } from '@/lib/tickets'
+import { TICKET_SELECT, awaitsConfirmation, dayIT, isOpenTicket, residentLine, residentTurn, ticketTitle, type TicketRow } from '@/lib/tickets'
+import { nowIT } from '@/lib/ticket-visits'
 import home from '../home.module.css'
 import styles from './segnalazioni.module.css'
 import { TicketChip } from './TicketChip'
 
 export const metadata: Metadata = { title: 'Segnalazioni' }
 
-function TicketList({ rows }: { rows: TicketRow[] }) {
+function TicketList({ rows, now }: { rows: TicketRow[]; now: string }) {
   return (
     <div className={home.listCard}>
-      {rows.map(t => {
-        const step = nextStep(t)
-        return (
+      {rows.map(t => (
           <Link key={t.id} href={`/segnalazioni/${t.id}`} className={home.listRow}>
             <div className={home.lrBody}>
               <div className={home.lrTitle}>{ticketTitle(t)}</div>
-              <div className={`${home.lrSub} ${home.lrClamp}`}>{step ? `${step.text}, ${formatDateIT(step.date)}` : t.description}</div>
+              <div className={`${home.lrSub} ${home.lrClamp}`}>{t.description}</div>
+              {(isOpenTicket(t.status) || awaitsConfirmation(t)) && <div className={styles.next}>{residentLine(t, now)}</div>}
               <div className={home.pillRow} style={{ marginTop: 8, alignItems: 'center' }}>
-                <TicketChip ticket={t} />
+                <TicketChip ticket={t} now={now} />
                 <span className={home.lrSub} style={{ marginTop: 0 }}>n. {t.number} · {formatDateIT(dayIT(t.created_at))}</span>
               </div>
             </div>
             <ChevronRight size={16} className={home.arrow} aria-hidden="true" />
           </Link>
-        )
-      })}
+      ))}
     </div>
   )
 }
@@ -41,9 +40,10 @@ export default async function SegnalazioniPage() {
   if (error) console.error('[segnalazioni] lettura elenco fallita', { profileId: profile.id, error })
   const rows = (data ?? []) as TicketRow[]
 
-  // Un elenco solo, diviso in due: "serve qualcosa" e "finite".
+  // Prima quelle in cui tocca al residente.
+  const now = nowIT()
   const active = rows.filter(t => isOpenTicket(t.status) || awaitsConfirmation(t))
-    .sort((a, b) => Number(awaitsConfirmation(b)) - Number(awaitsConfirmation(a)))
+    .sort((a, b) => Number(residentTurn(b, now)) - Number(residentTurn(a, now)))
   const closed = rows.filter(t => !active.includes(t))
 
   return (
@@ -68,13 +68,13 @@ export default async function SegnalazioniPage() {
           {active.length > 0 && (
             <section aria-label="Aperte">
               <div className={home.sectionHeader}><h2 className={home.sectionTitle}>Aperte</h2><span className={home.sectionCount}>{active.length}</span></div>
-              <TicketList rows={active} />
+              <TicketList rows={active} now={now} />
             </section>
           )}
           {closed.length > 0 && (
             <section aria-label="Chiuse">
               <div className={home.sectionHeader}><h2 className={home.sectionTitle}>Chiuse</h2><span className={home.sectionCount}>{closed.length}</span></div>
-              <TicketList rows={closed} />
+              <TicketList rows={closed} now={now} />
             </section>
           )}
         </>

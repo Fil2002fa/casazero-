@@ -1,10 +1,11 @@
 /**
- * Regole delle segnalazioni (061_tickets.sql) come funzioni pure: stati, chi
+ * Regole delle segnalazioni (061_tickets.sql, 063_ticket_visits.sql) come funzioni pure: stati, chi
  * può fare cosa, testi, controlli. Le usano pagine, moduli e server action, e
  * scripts/verify-tickets.mjs le prova senza avviare l'app.
  * Import relativi: vedi scripts/ts-resolve-hooks.mjs.
  */
 import { formatDateIT } from './formatDate'
+import { dayLongIT, isValidSlot, sameSlot, slotLabel, visitOf, type Slot, type VisitState } from './ticket-visits'
 
 export type TicketStatus = 'nuova' | 'in_lavorazione' | 'risolta' | 'respinta'
 export type TicketScope = 'appartamento' | 'parti_comuni'
@@ -12,6 +13,10 @@ export type TicketEventType =
   | 'creata' | 'presa_in_carico' | 'appuntamento_fissato' | 'risolta'
   | 'respinta' | 'confermata' | 'riaperta' | 'impianto_indicato'
   | 'incaricato' | 'prossima_azione' | 'passata' | 'collegata' | 'scollegata'
+  | 'orari_proposti' | 'proposta_ritirata' | 'orario_scelto' | 'orario_alternativo' | 'richiamata_chiesta'
+  | 'alternativa_accettata' | 'visita_annullata' | 'visita_saltata' | 'lavoro_parziale'
+  | 'aggiornamento' | 'dettagli_aggiunti'
+  | 'promemoria_impostato' | 'promemoria_modificato' | 'promemoria_completato' | 'promemoria_annullato'
 export type TicketHandler = 'impresa' | 'amministratore'
 export type TicketSource = 'portale' | 'telefono' | 'rapporto'
 
@@ -29,11 +34,18 @@ export type TicketRow = {
   source: TicketSource
   group_id: string | null
   assignee_name: string | null
+  /** Aggiornamento promesso al residente. Il promemoria interno sta in ticket_reminders. */
   next_action: string | null
   next_action_date: string | null
   sistema: string | null
   appointment_date: string | null
   appointment_time: string | null
+  appointment_end: string | null
+  visit_state: VisitState | null
+  visit_slots: Slot[] | null
+  visit_reply_by: string | null
+  visit_access: boolean
+  reopened: boolean
   reply: string | null
   confirmed_at: string | null
   has_resident: boolean
@@ -41,8 +53,11 @@ export type TicketRow = {
   updated_at: string
 }
 
+/** Promemoria di lavoro: arriva solo a chi segue la segnalazione (RLS 063). */
+export type TicketReminder = { text: string; due_date: string }
+
 export const TICKET_SELECT =
-  'id, residence_id, unit_id, number, scope, place, description, status, handler, source, group_id, assignee_name, next_action, next_action_date, sistema, appointment_date, appointment_time, reply, confirmed_at, has_resident, created_at, updated_at'
+  'id, residence_id, unit_id, number, scope, place, description, status, handler, source, group_id, assignee_name, next_action, next_action_date, sistema, appointment_date, appointment_time, appointment_end, visit_state, visit_slots, visit_reply_by, visit_access, reopened, reply, confirmed_at, has_resident, created_at, updated_at'
 
 export const TICKET_BUCKET = 'ticket-photos'
 export const TICKET_MAX_PHOTOS = 5
@@ -99,6 +114,17 @@ export function parseTicketDraft(input: { scope: unknown; place: unknown; descri
  */
 export const STAFF_ACTIONS = {
   presa_in_carico:      { from: ['nuova'], to: 'in_lavorazione' },
+  orari_proposti:       { from: ['in_lavorazione'], to: 'in_lavorazione' },
+  proposta_ritirata:    { from: ['in_lavorazione'], to: 'in_lavorazione' },
+  alternativa_accettata:{ from: ['in_lavorazione'], to: 'in_lavorazione' },
+  visita_annullata:     { from: ['in_lavorazione'], to: 'in_lavorazione' },
+  visita_saltata:       { from: ['in_lavorazione'], to: 'in_lavorazione' },
+  lavoro_parziale:      { from: ['in_lavorazione'], to: 'in_lavorazione' },
+  aggiornamento:        { from: ['in_lavorazione'], to: 'in_lavorazione' },
+  promemoria_impostato: { from: ['in_lavorazione'], to: 'in_lavorazione' },
+  promemoria_modificato:{ from: ['in_lavorazione'], to: 'in_lavorazione' },
+  promemoria_completato:{ from: ['in_lavorazione'], to: 'in_lavorazione' },
+  promemoria_annullato: { from: ['in_lavorazione'], to: 'in_lavorazione' },
   incaricato:           { from: ['nuova', 'in_lavorazione'], to: 'in_lavorazione' },
   prossima_azione:      { from: ['nuova', 'in_lavorazione'], to: 'in_lavorazione' },
   appuntamento_fissato: { from: ['nuova', 'in_lavorazione'], to: 'in_lavorazione' },
@@ -107,6 +133,9 @@ export const STAFF_ACTIONS = {
 } as const satisfies Record<string, { from: readonly TicketStatus[]; to: TicketStatus }>
 
 export type StaffAction = keyof typeof STAFF_ACTIONS
+
+/** Sulla pratica solo ciò che ha senso uguale per tutti: orari e promemoria si gestiscono uno per uno. */
+export const GROUP_ACTIONS: readonly StaffAction[] = ['presa_in_carico', 'prossima_azione', 'aggiornamento', 'incaricato', 'risolta', 'respinta']
 
 export function isStaffAction(v: unknown): v is StaffAction {
   return typeof v === 'string' && Object.prototype.hasOwnProperty.call(STAFF_ACTIONS, v)
@@ -130,30 +159,71 @@ export const HANDLER_LABELS: Record<TicketHandler, string> = {
   amministratore: 'Amministratore',
 }
 
-export type StaffInput = { text?: unknown; date?: unknown; time?: unknown }
+export type StaffInput = { text?: unknown; date?: unknown; slots?: unknown; replyBy?: unknown; access?: unknown }
 
 /**
  * Controlla i dati di un atto e prepara il payload per czero_ticket_act.
- * Una sola fonte per dettaglio, pratica e server.
+ * Una sola fonte per dettaglio, pratica e server. `now` = nowIT().
  */
-export function parseStaffAction(action: StaffAction, input: StaffInput, today: string):
-  | { ok: true; data: Record<string, string> }
+export function parseStaffAction(action: StaffAction, input: StaffInput, now: string):
+  | { ok: true; data: Record<string, unknown> }
   | { ok: false; error: string } {
+  const today = now.slice(0, 10)
   const text = cleanTicketText(input.text)
   const one = text.replace(/\s+/g, ' ')
+  const slots = Array.isArray(input.slots) ? input.slots : []
+  const note = text ? { testo: text } : {}
   switch (action) {
     case 'presa_in_carico':
-      return { ok: true, data: {} }
+    case 'proposta_ritirata':
+    case 'promemoria_completato':
+    case 'promemoria_annullato':
+      return { ok: true, data: note }
     case 'incaricato':
       if (one.length < 2 || one.length > 80) return { ok: false, error: 'Scrivi chi interviene, per esempio il nome della ditta.' }
       return { ok: true, data: { incaricato: one } }
     case 'prossima_azione':
-      if (one.length < 3 || one.length > 120) return { ok: false, error: 'Scrivi la prossima azione in una frase breve.' }
+      if (one.length < 3 || one.length > 120) return { ok: false, error: 'Scrivi in una frase breve su cosa lo aggiorni.' }
       if (!isValidDay(input.date, today)) return { ok: false, error: 'Scegli una data da oggi in poi.' }
       return { ok: true, data: { azione: one, data: input.date } }
-    case 'appuntamento_fissato':
-      if (!isValidAppointment(input.date, input.time, today)) return { ok: false, error: 'Scegli una data da oggi in poi e un orario.' }
-      return { ok: true, data: { data: input.date as string, ora: input.time as string, ...(text ? { testo: text } : {}) } }
+    case 'promemoria_impostato':
+    case 'promemoria_modificato':
+      if (one.length < 3 || one.length > 120) return { ok: false, error: 'Scrivi cosa devi fare, in una frase breve.' }
+      if (!isValidDay(input.date, today)) return { ok: false, error: 'Scegli una data da oggi in poi.' }
+      return { ok: true, data: { testo: one, data: input.date } }
+    case 'aggiornamento':
+      if (text.length < 5) return { ok: false, error: 'Scrivi la novità per il residente.' }
+      return { ok: true, data: { testo: text } }
+    case 'orari_proposti': {
+      if (slots.length < 1 || slots.length > 2 || !slots.every(s => isValidSlot(s, now))) {
+        return { ok: false, error: 'Per ogni fascia scegli giorno, inizio e fine. La fine viene dopo l’inizio.' }
+      }
+      const clean = slots.map(s => ({ data: s.data, dalle: s.dalle, alle: s.alle })) as Slot[]
+      if (clean.length === 2 && sameSlot(clean[0], clean[1])) return { ok: false, error: 'Le due fasce sono uguali.' }
+      const first = clean.map(s => s.data).sort()[0]
+      if (first <= today) return { ok: false, error: 'Proponi da domani in poi. Per oggi, chiama e registra l’accordo.' }
+      if (!isValidDay(input.replyBy, today) || input.replyBy >= first) return { ok: false, error: 'La risposta serve prima del giorno della prima fascia.' }
+      return { ok: true, data: { fasce: clean, rispondi_entro: input.replyBy, ...note } }
+    }
+    case 'appuntamento_fissato': {
+      const s = slots[0]
+      if (slots.length !== 1 || !isValidSlot(s, today)) return { ok: false, error: 'Scegli giorno, inizio e fine, da oggi in poi. La fine viene dopo l’inizio.' }
+      return { ok: true, data: { fascia: { data: s.data, dalle: s.dalle, alle: s.alle }, presenza: input.access !== false, ...note } }
+    }
+    case 'alternativa_accettata': {
+      const s = slots[0]
+      if (slots.length !== 1 || !isValidSlot(s, now)) return { ok: false, error: 'Questo orario è già passato. Proponine un altro.' }
+      return { ok: true, data: { fascia: { data: s.data, dalle: s.dalle, alle: s.alle } } }
+    }
+    case 'visita_annullata':
+      if (text.length < 5) return { ok: false, error: 'Scrivi perché la visita è annullata: il residente lo leggerà.' }
+      return { ok: true, data: { testo: text } }
+    case 'visita_saltata':
+      if (text.length < 5) return { ok: false, error: 'Scrivi perché la visita è saltata: il residente lo leggerà.' }
+      return { ok: true, data: { testo: text } }
+    case 'lavoro_parziale':
+      if (text.length < 5) return { ok: false, error: 'Scrivi cosa è stato fatto e cosa manca.' }
+      return { ok: true, data: { testo: text } }
     case 'risolta':
       if (text.length < 5) return { ok: false, error: 'Scrivi in breve cosa è stato fatto.' }
       return { ok: true, data: { testo: text } }
@@ -161,6 +231,15 @@ export function parseStaffAction(action: StaffAction, input: StaffInput, today: 
       if (text.length < 10) return { ok: false, error: 'Spiega il motivo: il residente lo leggerà.' }
       return { ok: true, data: { testo: text } }
   }
+}
+
+/** Perché adesso non si può chiudere, o null. La stessa regola è in czero_ticket_act. */
+export function closeBlock(t: VisitRow, now: string): string | null {
+  const v = visitOf(t, now)
+  if (v === 'proposta' || v === 'proposta_scaduta') return 'C’è una proposta di orario aperta. Se la visita non serve più, ritirala prima.'
+  if (v === 'alternativa') return 'Il residente ha chiesto un altro orario. Rispondigli prima di chiudere.'
+  if (v === 'confermata') return `La visita deve ancora avvenire. Potrai registrare com’è andata da ${dayLongIT(t.appointment_date)} alle ${t.appointment_time}. Se non serve più, annullala prima.`
+  return null
 }
 
 /** Il residente risponde una volta sola, e solo quando l'impresa dice "risolta". */
@@ -180,22 +259,24 @@ export function isValidDay(date: unknown, today: string): date is string {
     date >= today && Number(date.slice(0, 4)) <= Number(today.slice(0, 4)) + 2
 }
 
-export function isValidAppointment(date: unknown, time: unknown, today: string): boolean {
-  return isValidDay(date, today) && typeof time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(time)
-}
-
 export type TicketTone = 'new' | 'work' | 'ask' | 'done' | 'off'
 
+type VisitRow = Pick<TicketRow, 'visit_state' | 'visit_reply_by' | 'appointment_date' | 'appointment_time' | 'appointment_end'>
+export type TicketStateRow = VisitRow & Pick<TicketRow, 'status' | 'confirmed_at' | 'has_resident' | 'reopened'>
+
 /** Stato mostrato. Dice cosa si aspetta, non solo a che punto è. */
-export function ticketStatusView(
-  t: Pick<TicketRow, 'status' | 'confirmed_at' | 'appointment_date' | 'has_resident'>,
-  who: 'residente' | 'impresa',
-): { label: string; tone: TicketTone } {
+export function ticketStatusView(t: TicketStateRow, who: 'residente' | 'impresa', now: string): { label: string; tone: TicketTone } {
   switch (t.status) {
     case 'nuova':
       return { label: who === 'residente' ? 'Inviata' : 'Nuova', tone: 'new' }
     case 'in_lavorazione':
-      return { label: t.appointment_date ? 'Appuntamento fissato' : 'In lavorazione', tone: 'work' }
+      switch (visitOf(t, now)) {
+        case 'proposta': return who === 'residente' ? { label: 'Scegli un orario', tone: 'ask' } : { label: 'Orario proposto', tone: 'work' }
+        case 'alternativa': return { label: 'Orario da confermare', tone: 'work' }
+        case 'confermata': return { label: 'Appuntamento confermato', tone: 'work' }
+        case 'da_riprogrammare': return { label: 'Visita da riprogrammare', tone: 'work' }
+        default: return { label: t.reopened ? 'Riaperta' : 'In lavorazione', tone: 'work' }
+      }
     case 'risolta':
       if (t.confirmed_at) return { label: 'Risolta e confermata', tone: 'done' }
       if (!t.has_resident) return { label: 'Risolta', tone: 'done' }
@@ -205,11 +286,6 @@ export function ticketStatusView(
     case 'respinta':
       return { label: 'Non accolta', tone: 'off' }
   }
-}
-
-export function appointmentLabel(t: Pick<TicketRow, 'appointment_date' | 'appointment_time'>): string | null {
-  if (!t.appointment_date) return null
-  return `${formatDateIT(t.appointment_date)}${t.appointment_time ? ` alle ${t.appointment_time}` : ''}`
 }
 
 export function ticketTitle(t: Pick<TicketRow, 'scope' | 'place'>): string {
@@ -236,64 +312,105 @@ export function workingDaysSince(from: string, today: string): number {
 /** Obiettivo di prima risposta, in giorni feriali. */
 export const FIRST_REPLY_DAYS = 2
 
-/** Cosa si aspetta e per quando: la data più vicina tra appuntamento e prossima azione. */
-export function nextStep(t: Pick<TicketRow, 'status' | 'appointment_date' | 'appointment_time' | 'next_action' | 'next_action_date'>):
-  { text: string; date: string } | null {
-  if (!isOpenTicket(t.status)) return null
-  const steps: { text: string; date: string }[] = []
-  if (t.appointment_date) steps.push({ text: `Appuntamento${t.appointment_time ? ` alle ${t.appointment_time}` : ''}`, date: t.appointment_date })
-  if (t.next_action && t.next_action_date) steps.push({ text: t.next_action, date: t.next_action_date })
-  steps.sort((a, b) => a.date.localeCompare(b.date))
-  return steps[0] ?? null
+/** Tocca al residente: scegliere un orario o dire se è risolto. */
+export function residentTurn(t: TicketStateRow, now: string): boolean {
+  return awaitsConfirmation(t) || (t.status === 'in_lavorazione' && visitOf(t, now) === 'proposta')
 }
 
-export type QueueKey = 'da_prendere' | 'in_ritardo' | 'senza_azione' | 'in_corso' | 'da_confermare' | 'chiuse'
+const whenOf = (t: VisitRow): Slot => ({ data: t.appointment_date ?? '', dalle: t.appointment_time ?? '', alle: t.appointment_end ?? '' })
+export function appointmentText(t: VisitRow): string {
+  return slotLabel(whenOf(t))
+}
+
+/** Una riga per gli elenchi del residente. La visita viene prima dell'aggiornamento promesso, mai la data più vicina. */
+export function residentLine(t: TicketStateRow & Pick<TicketRow, 'next_action' | 'next_action_date'>, now: string): string {
+  if (awaitsConfirmation(t)) return 'Il problema è risolto? Serve la tua risposta'
+  if (t.status === 'nuova') return 'In attesa di una prima risposta'
+  if (t.status !== 'in_lavorazione') return ticketStatusView(t, 'residente', now).label
+  switch (visitOf(t, now)) {
+    case 'proposta': return `Scegli un orario entro ${dayLongIT(t.visit_reply_by)}`
+    case 'proposta_scaduta': return 'Gli orari proposti sono scaduti. Aspetta una nuova proposta'
+    case 'alternativa': return 'Hai chiesto un altro orario. Aspetta la conferma'
+    case 'richiamata': return 'Hai chiesto di essere richiamato'
+    case 'confermata': return `Appuntamento ${appointmentText(t)}`
+    case 'da_verificare': return 'Visita prevista. Aspetta l’esito'
+    case 'da_riprogrammare': return 'Visita da riprogrammare'
+    case 'nessuna':
+      if (t.next_action && t.next_action_date) return t.next_action_date < now.slice(0, 10) ? 'Aggiornamento in ritardo' : `Aggiornamento entro ${dayLongIT(t.next_action_date)}`
+      return t.reopened ? 'Riaperta. Ora tocca a chi la segue' : 'Presa in carico'
+  }
+}
+
+export type QueueKey = 'da_prendere' | 'in_ritardo' | 'da_fare' | 'in_corso' | 'da_confermare' | 'chiuse'
 
 export const QUEUE_LABELS: Record<QueueKey, string> = {
   da_prendere: 'Da prendere in carico',
   in_ritardo: 'In ritardo',
-  senza_azione: 'Senza prossima azione',
+  da_fare: 'Da fare',
   in_corso: 'In corso',
-  da_confermare: 'Da confermare',
+  da_confermare: 'Da verificare',
   chiuse: 'Chiuse',
 }
 
-type QueueRow = Pick<TicketRow, 'status' | 'confirmed_at' | 'has_resident' | 'created_at' | 'updated_at' | 'appointment_date' | 'appointment_time' | 'next_action' | 'next_action_date'>
+export type QueueRow = TicketStateRow & Pick<TicketRow, 'created_at' | 'updated_at' | 'next_action' | 'next_action_date'> & { reminder?: TicketReminder | null }
 
-/** Ogni segnalazione sta in un gruppo solo: contatori ed elenco vengono da qui. */
-export function queueKey(t: QueueRow, today: string): QueueKey {
-  if (t.status === 'nuova') return workingDaysSince(dayIT(t.created_at), today) > FIRST_REPLY_DAYS ? 'in_ritardo' : 'da_prendere'
-  if (t.status === 'in_lavorazione') {
-    const step = nextStep(t)
-    if (!step) return 'senza_azione'
-    return step.date < today ? 'in_ritardo' : 'in_corso'
+/**
+ * Gruppo e motivo, insieme: contatori, elenco e dettaglio vengono da qui.
+ * `text` dice la prossima mossa a chi segue, `when` serve a ordinare.
+ */
+export function staffView(t: QueueRow, now: string): { queue: QueueKey; text: string | null; when: string | null } {
+  const today = now.slice(0, 10)
+  if (t.status === 'nuova') {
+    const days = workingDaysSince(dayIT(t.created_at), today)
+    return days > FIRST_REPLY_DAYS
+      ? { queue: 'in_ritardo', text: `Senza risposta da ${days} giorni lavorativi`, when: null }
+      : { queue: 'da_prendere', text: null, when: null }
   }
-  return awaitsConfirmation(t) ? 'da_confermare' : 'chiuse'
+  if (t.status !== 'in_lavorazione') return { queue: awaitsConfirmation(t) ? 'da_confermare' : 'chiuse', text: null, when: null }
+
+  const v = visitOf(t, now)
+  const late = (text: string) => ({ queue: 'in_ritardo' as const, text, when: null })
+  const todo = (text: string) => ({ queue: 'da_fare' as const, text, when: null })
+  if (t.next_action_date && t.next_action_date < today) return late(`Aggiornamento promesso per il ${formatDateIT(t.next_action_date)}: ${t.next_action}`)
+  if (v === 'da_verificare' && t.appointment_date && t.appointment_date < today) return late(`Registra com’è andata la visita del ${formatDateIT(t.appointment_date)}`)
+  if (t.reminder && t.reminder.due_date < today) return late(`Promemoria del ${formatDateIT(t.reminder.due_date)}: ${t.reminder.text}`)
+
+  if (t.reopened) return todo('Riaperta: il problema c’è ancora')
+  switch (v) {
+    case 'da_verificare': return todo('Registra com’è andata la visita')
+    case 'alternativa': return todo('Il residente chiede un altro orario')
+    case 'richiamata': return todo('Il residente chiede di essere richiamato')
+    case 'proposta_scaduta': return todo('Il residente non ha risposto agli orari')
+    case 'da_riprogrammare': return todo('Visita da riprogrammare')
+  }
+  if (t.reminder?.due_date === today) return todo(`Oggi: ${t.reminder.text}`)
+  if (t.next_action_date === today) return todo(`Oggi hai promesso un aggiornamento: ${t.next_action}`)
+  if (v === 'confermata') return { queue: 'in_corso', text: `Visita ${appointmentText(t)}`, when: t.appointment_date }
+  if (v === 'proposta') return { queue: 'in_corso', text: `Il residente sceglie l’orario entro ${dayLongIT(t.visit_reply_by)}`, when: t.visit_reply_by }
+  if (t.next_action && t.next_action_date) return { queue: 'in_corso', text: `Aggiornamento entro ${dayLongIT(t.next_action_date)}: ${t.next_action}`, when: t.next_action_date }
+  if (t.reminder) return { queue: 'in_corso', text: `${t.reminder.text}, ${dayLongIT(t.reminder.due_date)}`, when: t.reminder.due_date }
+  return todo('Decidi il prossimo passo')
+}
+
+export function queueKey(t: QueueRow, now: string): QueueKey {
+  return staffView(t, now).queue
 }
 
 /** Aspettano una mossa di chi le segue: è il numero accanto alla voce di menu. */
 export function needsStaff(key: QueueKey): boolean {
-  return key === 'in_ritardo' || key === 'da_prendere' || key === 'senza_azione'
+  return key === 'in_ritardo' || key === 'da_prendere' || key === 'da_fare'
 }
 
-/** Perché è in ritardo, in parole. */
-export function lateReason(t: QueueRow, today: string): string | null {
-  if (queueKey(t, today) !== 'in_ritardo') return null
-  const step = nextStep(t)
-  if (step) return `${step.text} previsto il ${formatDateIT(step.date)}`
-  return `Senza risposta da ${workingDaysSince(dayIT(t.created_at), today)} giorni lavorativi`
-}
-
-const QUEUE_ORDER: QueueKey[] = ['in_ritardo', 'da_prendere', 'senza_azione', 'in_corso', 'da_confermare', 'chiuse']
+const QUEUE_ORDER: QueueKey[] = ['in_ritardo', 'da_prendere', 'da_fare', 'in_corso', 'da_confermare', 'chiuse']
 
 /** Prima chi aspetta da più tempo; le chiuse dalla più recente. */
-export function sortQueue<T extends QueueRow>(rows: readonly T[], today: string): T[] {
+export function sortQueue<T extends QueueRow>(rows: readonly T[], now: string): T[] {
   return [...rows].sort((a, b) => {
-    const ka = queueKey(a, today)
-    const kb = queueKey(b, today)
-    if (ka !== kb) return QUEUE_ORDER.indexOf(ka) - QUEUE_ORDER.indexOf(kb)
-    if (ka === 'chiuse') return b.updated_at.localeCompare(a.updated_at)
-    if (ka === 'in_corso') return (nextStep(a)?.date ?? '').localeCompare(nextStep(b)?.date ?? '')
+    const va = staffView(a, now)
+    const vb = staffView(b, now)
+    if (va.queue !== vb.queue) return QUEUE_ORDER.indexOf(va.queue) - QUEUE_ORDER.indexOf(vb.queue)
+    if (va.queue === 'chiuse') return b.updated_at.localeCompare(a.updated_at)
+    if (va.queue === 'in_corso') return (va.when ?? '').localeCompare(vb.when ?? '')
     return a.created_at.localeCompare(b.created_at)
   })
 }
@@ -302,30 +419,49 @@ export type TicketEventRow = {
   id: string
   event_type: TicketEventType
   actor_name: string | null
-  payload: { testo?: string; data?: string; ora?: string; sistema?: string; foto?: number; origine?: string; incaricato?: string; azione?: string; handler?: string }
+  payload: { testo?: string; data?: string; fascia?: Slot; fasce?: Slot[]; rispondi_entro?: string; sistema?: string; foto?: number; origine?: string; incaricato?: string; azione?: string; handler?: string }
   created_at: string
 }
 
 const EVENT_LABELS: Record<TicketEventType, string> = {
   creata: 'Segnalazione inviata',
   presa_in_carico: 'Presa in carico',
-  appuntamento_fissato: 'Appuntamento fissato',
+  appuntamento_fissato: 'Appuntamento registrato',
   risolta: 'Segnata come risolta',
   respinta: 'Non accolta',
   confermata: 'Confermato: è tutto a posto',
   riaperta: 'Riaperta: il problema c’è ancora',
   impianto_indicato: 'Impianto indicato',
   incaricato: 'Incaricato',
-  prossima_azione: 'Prossima azione',
+  prossima_azione: 'Aggiornamento promesso',
   passata: 'Cambio di chi la segue',
   collegata: 'Collegata a una pratica',
   scollegata: 'Tolta dalla pratica',
+  orari_proposti: 'Orari proposti',
+  proposta_ritirata: 'Proposta di orario ritirata',
+  orario_scelto: 'Appuntamento confermato dal residente',
+  orario_alternativo: 'Chiesto un altro orario',
+  richiamata_chiesta: 'Chiesto di essere richiamato',
+  alternativa_accettata: 'Appuntamento confermato',
+  visita_annullata: 'Visita annullata',
+  visita_saltata: 'Visita saltata',
+  lavoro_parziale: 'Visita fatta, serve altro lavoro',
+  aggiornamento: 'Aggiornamento',
+  dettagli_aggiunti: 'Dettagli aggiunti dal residente',
+  promemoria_impostato: 'Promemoria interno',
+  promemoria_modificato: 'Promemoria interno modificato',
+  promemoria_completato: 'Promemoria interno completato',
+  promemoria_annullato: 'Promemoria interno annullato',
 }
 
 export function ticketEventView(e: TicketEventRow): { title: string; detail: string | null } {
   const title = EVENT_LABELS[e.event_type] ?? 'Aggiornamento'
-  if (e.event_type === 'appuntamento_fissato') {
-    return { title, detail: appointmentLabel({ appointment_date: e.payload.data ?? null, appointment_time: e.payload.ora ?? null }) }
+  const p = e.payload
+  if (p.fascia || p.fasce) {
+    return { title, detail: [(p.fasce ?? (p.fascia ? [p.fascia] : [])).map(slotLabel).join(' oppure '), p.testo].filter(Boolean).join('\n') }
+  }
+  if (e.event_type === 'promemoria_impostato' || e.event_type === 'promemoria_modificato') {
+    return { title, detail: [p.testo, p.data ? formatDateIT(p.data) : null].filter(Boolean).join(', ') || null }
   }
   if (e.event_type === 'creata' && e.payload.origine === 'telefono') return { title: 'Registrata da una richiesta a voce', detail: null }
   if (e.event_type === 'creata' && e.payload.origine === 'rapporto') return { title: 'Nata da un rapporto tecnico', detail: null }
@@ -339,8 +475,10 @@ export function ticketEventView(e: TicketEventRow): { title: string; detail: str
   return { title, detail: e.payload.testo ?? null }
 }
 
-/** Eventi di lavoro interno: il residente non sa che la sua fa parte di una pratica con altre. */
-const INTERNAL_EVENTS: readonly TicketEventType[] = ['collegata', 'scollegata', 'impianto_indicato']
+/** Eventi di lavoro interno. La RLS (063) non glieli dà: qui è la seconda sicura. */
+const INTERNAL_EVENTS: readonly TicketEventType[] = [
+  'collegata', 'scollegata', 'impianto_indicato', 'promemoria_impostato', 'promemoria_modificato', 'promemoria_completato', 'promemoria_annullato',
+]
 export function residentEvents<T extends Pick<TicketEventRow, 'event_type'>>(events: readonly T[]): T[] {
   return events.filter(e => !INTERNAL_EVENTS.includes(e.event_type))
 }

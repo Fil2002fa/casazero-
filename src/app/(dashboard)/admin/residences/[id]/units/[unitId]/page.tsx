@@ -15,7 +15,8 @@ import { formatDateIT } from '@/lib/formatDate'
 import { unitLabelWithPrefix } from '@/lib/formatUnitLabel'
 import { LIVE_STATUS_FIELDS, LIVE_STATUS_TEMPLATE_FIELDS } from '@/lib/maintenance-status'
 import { normalizeEmbed } from '@/lib/postgrest-embed'
-import { dayIT, sortQueue } from '@/lib/tickets'
+import { sortQueue } from '@/lib/tickets'
+import { nowIT } from '@/lib/ticket-visits'
 import { unitLifecycleStatus } from '@/lib/unit-utils'
 import { buildUnitSheet, type SheetDocument, type SheetItem, type SheetTone } from '@/lib/unit-sheet'
 import { TicketTable } from '../../../../segnalazioni/TicketTable'
@@ -74,13 +75,14 @@ export default async function SchedaUnitaPage({ params }: { params: Promise<{ id
   const failures = Object.entries({ items: items.error, tickets: tickets.error, installs: installs.error, completions: completions.error }).filter(([, e]) => e)
   if (failures.length > 0) console.error('[scheda unità] letture fallite', { unitId, failures })
 
-  const today = dayIT(new Date().toISOString())
+  const now = nowIT()
+  const today = now.slice(0, 10)
   const { systems, otherDocuments } = buildUnitSheet({ unitId, docs: docs.docs, items: (items.data ?? []) as unknown as SheetItem[], today })
   const suppliersOf = (s: Sistema) => ((installs.data ?? []) as { sistema: string; suppliers: unknown }[])
     .flatMap(i => { const x = i.sistema === s ? normalizeEmbed<Supplier>(i.suppliers) : null; return x ? [x] : [] })
   const members = (unit.unit_members ?? []) as unknown as Member[]
   const active = members.filter(m => m.ended_at === null)
-  const ticketRows = sortQueue(((tickets.data ?? []) as unknown as Record<string, unknown>[]).map(toListRow), today).map(t => toTableRow(t, today))
+  const ticketRows = sortQueue(((tickets.data ?? []) as unknown as Record<string, unknown>[]).map(toListRow), now).map(t => toTableRow(t, now))
   const history = (completions.data ?? []).map(c => ({
     id: c.id as string, date: c.completed_at as string, who: c.performed_by_name as string | null,
     title: normalizeEmbed<{ title: string }>(normalizeEmbed<{ maintenance_templates: unknown }>(c.maintenance_items)?.maintenance_templates)?.title ?? 'Manutenzione',

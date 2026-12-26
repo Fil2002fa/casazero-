@@ -12,11 +12,12 @@ import { normalizeEmbed } from '@/lib/postgrest-embed'
 import { SISTEMA_LABELS, type Sistema } from '@/lib/document-classification'
 import { loadTicket } from '@/lib/tickets.server'
 import {
-  HANDLER_LABELS, TICKET_SELECT, awaitsConfirmation, canHandle, dayIT, formatInstantIT, isOpenTicket, lateReason, nextStep, queueKey,
-  ticketEventView, ticketTitle, type TicketRow,
+  HANDLER_LABELS, TICKET_SELECT, awaitsConfirmation, canHandle, formatInstantIT, isOpenTicket, staffView, ticketEventView,
+  ticketStatusView, ticketTitle, type TicketReminder, type TicketRow,
 } from '@/lib/tickets'
+import { nowIT } from '@/lib/ticket-visits'
 import { QueueBadge } from '../QueueBadge'
-import { StaffActions } from '../StaffActions'
+import { ReminderBox, TicketDesk } from './TicketDesk'
 import { GroupBox, HandOver, SistemaPicker, type Linkable } from './TicketTools'
 
 export const metadata: Metadata = { title: 'Segnalazione' }
@@ -50,14 +51,12 @@ export default async function SegnalazioneDashboardPage({ params }: { params: Pr
   }
 
   const { ticket: t, events, photos, photosMissing } = detail
-  const today = dayIT(new Date().toISOString())
+  const now = nowIT()
   const mine = canHandle(t, profile.role)
   const open = isOpenTicket(t.status)
   const common = t.scope === 'parti_comuni'
-  const step = nextStep(t)
-  const late = lateReason(t, today)
 
-  const [unitResult, residenceResult, siblingsResult, groupsResult, installsResult, adminResult] = await Promise.all([
+  const [unitResult, residenceResult, siblingsResult, groupsResult, installsResult, adminResult, reminderResult] = await Promise.all([
     t.unit_id ? supabase.from('units').select('label, delivery_date').eq('id', t.unit_id).maybeSingle() : null,
     supabase.from('residences').select('name').eq('id', t.residence_id).maybeSingle(),
     common ? supabase.from('tickets').select(TICKET_SELECT).eq('residence_id', t.residence_id).eq('scope', 'parti_comuni').neq('id', t.id) : null,
@@ -65,8 +64,9 @@ export default async function SegnalazioneDashboardPage({ params }: { params: Pr
     // Fornitori: dato interno dell'impresa, mai letto per l'amministratore.
     isBuilder ? supabase.from('supplier_installations').select('sistema, suppliers(id, name, phone, email)').eq('residence_id', t.residence_id) : null,
     isBuilder && common ? supabase.from('admin_assignments').select('id', { count: 'exact', head: true }).eq('residence_id', t.residence_id) : null,
+    mine ? supabase.from('ticket_reminders').select('text, due_date').eq('ticket_id', t.id).maybeSingle() : null,
   ])
-  for (const [what, r] of Object.entries({ unitResult, residenceResult, siblingsResult, groupsResult, installsResult, adminResult })) {
+  for (const [what, r] of Object.entries({ unitResult, residenceResult, siblingsResult, groupsResult, installsResult, adminResult, reminderResult })) {
     if (r?.error) console.error(`[segnalazione] lettura ${what} fallita`, { ticketId: t.id, error: r.error })
   }
 
@@ -100,6 +100,11 @@ export default async function SegnalazioneDashboardPage({ params }: { params: Pr
     .sort((a, b) => Number(b.place === t.place) - Number(a.place === t.place) || b.created_at.localeCompare(a.created_at))
     .slice(0, 8)
     .map(s => ({ id: s.id, label: `n. ${s.number} · ${ticketTitle(s)}`, detail: s.description }))
+  const reminder = (reminderResult?.data ?? null) as TicketReminder | null
+  const view = staffView({ ...t, reminder }, now)
+  const last = (type: string) => events.findLast(e => e.event_type === type)?.payload.testo ?? null
+  const extra = events.filter(e => e.event_type === 'dettagli_aggiunti')
+  const names = [...new Set((systemSuppliers.length > 0 ? systemSuppliers : installs.map(i => i.supplier)).map(s => s.name))]
   const openGroups = allGroups.filter(g => siblings.some(s => s.group_id === g.id && isOpenTicket(s.status)))
 
   return (
@@ -108,33 +113,31 @@ export default async function SegnalazioneDashboardPage({ params }: { params: Pr
         back={back}
         title={ticketTitle(t)}
         description={`n. ${t.number} · ${residenceName} · ${common ? t.unit_id ? `Parti comuni, segnalata da ${unitLabel}` : 'Parti comuni' : unitLabel}`}
-        actions={<QueueBadge queue={queueKey(t, today)} ticket={t} />}
+        actions={<QueueBadge queue={view.queue} closedLabel={view.queue === 'chiuse' ? ticketStatusView(t, 'impresa', now).label : null} />}
         className="mb-6"
       />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem] items-start">
         <div className="space-y-6 min-w-0">
-          <section className="bg-surface rounded-xl border border-border p-4 lg:p-6 space-y-4">
-            <div>
-              <p className="text-[13px] font-medium text-neutral-500">{open ? 'Prossima azione' : 'Com’è finita'}</p>
-              <p className={`text-lg font-semibold mt-1 break-words ${late ? 'text-status-overdue' : 'text-text-primary'}`}>
+          {mine && open ? (
+            <TicketDesk ticket={t} now={now} suppliers={names} reopenedNote={t.reopened ? { why: last('riaperta'), before: last('risolta') } : null} />
+          ) : (
+            <section className="bg-surface rounded-xl border border-border p-4 lg:p-6">
+              <h2 className={`text-lg font-semibold break-words ${view.queue === 'in_ritardo' ? 'text-status-overdue' : 'text-text-primary'}`}>
                 {open
-                  ? late ?? (step ? `${step.text}, ${formatDateIT(step.date)}` : t.status === 'nuova' ? 'Nessuno l’ha ancora presa in carico' : 'Manca una prossima azione con una data')
-                  : awaitsConfirmation(t) ? 'In attesa della conferma del residente' : t.confirmed_at ? 'Il residente ha confermato: è tutto a posto' : t.status === 'risolta' ? 'Risolta' : 'Non accolta'}
-              </p>
+                  ? view.text ?? 'Nessuno l’ha ancora presa in carico'
+                  : awaitsConfirmation(t) ? 'Aspetti la risposta del residente' : t.confirmed_at ? 'Il residente ha confermato: è tutto a posto' : t.status === 'risolta' ? 'Risolta' : 'Non accolta'}
+              </h2>
               {!open && t.reply && <p className="text-sm text-neutral-600 mt-2 whitespace-pre-line break-words">{t.reply}</p>}
               <p className="text-sm text-neutral-500 mt-2">La segue: {HANDLER_LABELS[t.handler].toLowerCase()}{t.assignee_name ? ` · Interviene: ${t.assignee_name}` : ''}</p>
-            </div>
-            {mine
-              ? <StaffActions target={{ ticketId: t.id }} statuses={[t.status]} today={today} withResident={t.source !== 'rapporto'}
-                  suppliers={[...new Set((systemSuppliers.length > 0 ? systemSuppliers : installs.map(i => i.supplier)).map(s => s.name))]} />
-              : (
-                <p className="flex items-start gap-2 text-sm text-neutral-600">
+              {!mine && (
+                <p className="flex items-start gap-2 text-sm text-neutral-600 mt-4">
                   <Eye className="w-4 h-4 mt-0.5 flex-shrink-0" strokeWidth={1.6} aria-hidden="true" />
                   La segue {HANDLER_LABELS[t.handler].toLowerCase()}. Qui puoi solo guardare a che punto è.
                 </p>
               )}
-          </section>
+            </section>
+          )}
 
           <Card title={t.source === 'telefono' ? 'Richiesta fatta a voce' : t.source === 'rapporto' ? 'Osservazione del tecnico' : 'Descrizione del residente'}>
             <p className="text-sm text-neutral-900 whitespace-pre-line break-words leading-relaxed">{t.description}</p>
@@ -150,6 +153,12 @@ export default async function SegnalazioneDashboardPage({ params }: { params: Pr
               </div>
             )}
             {photosMissing && <p className="text-xs text-neutral-500 mt-2">Alcune foto non si caricano in questo momento.</p>}
+            {extra.map(e => (
+              <div key={e.id} className="mt-4 border-t border-border pt-4">
+                <p className="text-xs text-neutral-500 tabular-nums">Aggiunto dal residente, {formatInstantIT(e.created_at)}</p>
+                <p className="text-sm text-neutral-900 mt-1 whitespace-pre-line break-words">{e.payload.testo}</p>
+              </div>
+            ))}
           </Card>
 
           <Card title="Storico">
@@ -170,6 +179,7 @@ export default async function SegnalazioneDashboardPage({ params }: { params: Pr
         </div>
 
         <aside className="space-y-6 min-w-0">
+          {mine && t.status === 'in_lavorazione' && <ReminderBox ticket={t} now={now} reminder={reminder} />}
           {mine && t.source !== 'rapporto' && (
             <Card title="Residente">
               {contact ? (

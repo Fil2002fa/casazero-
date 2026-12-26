@@ -16,7 +16,8 @@ import { loadResidenceDocumentRows } from '@/lib/document-rows.server'
 import { groupHomeDocuments, homeDocumentTitle, displayDate } from '@/lib/home-documents'
 import { SISTEMA_LABELS } from '@/lib/document-classification'
 import { deliveryChip, fileTypeLabel, residenceInitials, usablePhotoUrl } from '@/lib/home-card'
-import { TICKET_SELECT, awaitsConfirmation, isOpenTicket, nextStep, ticketTitle, type TicketRow } from '@/lib/tickets'
+import { TICKET_SELECT, awaitsConfirmation, isOpenTicket, residentLine, residentTurn, ticketTitle, type TicketRow } from '@/lib/tickets'
+import { nowIT } from '@/lib/ticket-visits'
 import styles from './home.module.css'
 import {
   isCountable, isAwaitingDelivery, resolveCompletionMode, formatRelativeDue, todayISO,
@@ -126,9 +127,10 @@ export default async function HomePage() {
   ])
   // Se questa lettura fallisce la Home resta intera: mancano solo le segnalazioni.
   if (ticketsResult.error) console.error('[home] lettura segnalazioni fallita', { profileId: profile.id, error: ticketsResult.error })
+  const now = nowIT()
   const openTickets = ((ticketsResult.data ?? []) as TicketRow[])
     .filter(t => isOpenTicket(t.status) || awaitsConfirmation(t))
-    .sort((a, b) => Number(awaitsConfirmation(b)) - Number(awaitsConfirmation(a)))
+    .sort((a, b) => Number(residentTurn(b, now)) - Number(residentTurn(a, now)))
   const docGroups = groupHomeDocuments(docsResult.docs)
   const recentDocs = docGroups.slice(0, 3)
   const fascicoloCount = fascicolo.count ?? 0
@@ -220,20 +222,17 @@ export default async function HomePage() {
             <span className={styles.sectionCount}>{openTickets.length} {openTickets.length === 1 ? 'aperta' : 'aperte'}</span>
           </div>
           <div className={styles.listCard}>
-            {openTickets.slice(0, 3).map(t => {
-              const step = nextStep(t)
-              return (
+            {openTickets.slice(0, 3).map(t => (
                 <Link key={t.id} href={`/segnalazioni/${t.id}`} className={styles.listRow}>
                   <div className={styles.lrBody}>
                     <div className={styles.lrTitle}>{ticketTitle(t)}</div>
                     <div className={styles.lrSub}>
-                      {awaitsConfirmation(t) ? 'È tutto a posto? Serve la tua conferma' : step ? `${step.text}, ${formatDateIT(step.date)}` : t.status === 'nuova' ? 'In attesa di risposta' : 'Presa in carico'}
+                      {residentLine(t, now)}
                     </div>
                   </div>
                   <ChevronRight size={16} className={styles.arrow} aria-hidden="true" />
                 </Link>
-              )
-            })}
+            ))}
             <div className={styles.listFoot}><Link href="/segnalazioni" className={styles.ghostLink}>Tutte le segnalazioni <ArrowRight size={15} aria-hidden="true" /></Link></div>
           </div>
         </section>

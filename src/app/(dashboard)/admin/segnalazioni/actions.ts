@@ -10,11 +10,11 @@ import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/admin'
 import { requireCaller } from '@/lib/require-caller'
 import { SISTEMI } from '@/lib/document-classification'
-import { formatDateIT } from '@/lib/formatDate'
 import { normalizeEmbed } from '@/lib/postgrest-embed'
+import { dayLongIT, nowIT, slotLabel, visitOf, type Slot } from '@/lib/ticket-visits'
 import { notifyHandler, notifyResident, ticketWhere } from '@/lib/tickets.server'
 import {
-  HANDLER_LABELS, STAFF_ACTIONS, appointmentLabel, canHandle, canStaffDo, cleanTicketText, dayIT, handlerForRole, isOpenTicket, isStaffAction,
+  HANDLER_LABELS, STAFF_ACTIONS, GROUP_ACTIONS, canHandle, canStaffDo, cleanTicketText, closeBlock, handlerForRole, isOpenTicket, isStaffAction,
   parseStaffAction, parseTicketDraft, ticketTitle, type StaffAction, type StaffInput, type TicketHandler, type TicketRow, type TicketStatus,
 } from '@/lib/tickets'
 
@@ -23,8 +23,9 @@ type Caller = { userId: string; role: 'client' | 'admin' | 'super_admin'; fullNa
 const RETRY = 'Non è stato possibile salvare. Riprova tra poco.'
 const CHANGED = 'Lo stato è cambiato nel frattempo. Aggiorna la pagina.'
 
-const ROW = 'id, residence_id, unit_id, number, scope, place, status, sistema, handler, group_id, created_by'
-type Row = Pick<TicketRow, 'id' | 'residence_id' | 'unit_id' | 'number' | 'scope' | 'place' | 'status' | 'sistema' | 'handler' | 'group_id'> & { created_by: string | null }
+const ROW = 'id, residence_id, unit_id, number, scope, place, status, sistema, handler, group_id, created_by, assignee_name, has_resident, next_action, visit_state, visit_reply_by, appointment_date, appointment_time, appointment_end'
+type Row = Pick<TicketRow, 'id' | 'residence_id' | 'unit_id' | 'number' | 'scope' | 'place' | 'status' | 'sistema' | 'handler' | 'group_id' | 'assignee_name' | 'has_resident'
+  | 'next_action' | 'visit_state' | 'visit_reply_by' | 'appointment_date' | 'appointment_time' | 'appointment_end'> & { created_by: string | null }
 
 async function readTickets(action: string, ids: string[]): Promise<{ rows: Row[] } | { error: string }> {
   const supabase = await createClient()
@@ -46,7 +47,7 @@ async function readMine(action: string, id: unknown, role: string): Promise<{ ro
   return { row: read.rows[0] }
 }
 
-async function act(name: string, caller: Caller, t: Row, event: string, to: TicketStatus, data: Record<string, string>): Promise<Result> {
+async function act(name: string, caller: Caller, t: Row, event: string, to: TicketStatus, data: Record<string, unknown>): Promise<Result> {
   const { data: done, error } = await createServiceClient().rpc('czero_ticket_act', {
     p_ticket_id: t.id, p_event: event, p_from: t.status, p_to: to,
     p_actor_id: caller.userId, p_actor_role: caller.role, p_actor_name: caller.fullName, p_data: data,
@@ -64,41 +65,73 @@ function refresh() {
   revalidatePath('/')
 }
 
-function residentNotice(action: StaffAction, data: Record<string, string>, handler: TicketHandler): { heading: string; body: string } | null {
-  const who = handler === 'impresa' ? 'L’impresa' : 'L’amministratore'
+/** null = il residente non è avvisato: promemoria interni. `before` è la segnalazione prima dell'atto. */
+function residentNotice(action: StaffAction, data: Record<string, unknown>, before: Row): { heading: string; body: string } | null {
+  const who = before.handler === 'impresa' ? 'L’impresa' : 'L’amministratore'
+  const text = typeof data.testo === 'string' ? data.testo : ''
+  const plus = text ? `\n${text}` : ''
+  const moved = before.visit_state === 'confermata' ? '\nIl vecchio orario è annullato.' : ''
   switch (action) {
-    case 'presa_in_carico': return { heading: 'Presa in carico', body: `${who} sta seguendo la tua segnalazione.` }
+    case 'presa_in_carico': return { heading: 'Presa in carico', body: `${who} sta seguendo la tua segnalazione. Per ora non devi fare altro.` }
     case 'incaricato': return { heading: 'Sappiamo chi interviene', body: `Se ne occupa: ${data.incaricato}.` }
-    case 'prossima_azione': return { heading: 'Aggiornamento', body: `Prossima azione: ${data.azione}, entro il ${formatDateIT(data.data)}.` }
-    case 'appuntamento_fissato': return {
-      heading: 'Appuntamento fissato',
-      body: `Il tecnico passa il ${appointmentLabel({ appointment_date: data.data, appointment_time: data.ora })}.${data.testo ? `\n${data.testo}` : ''}`,
+    case 'prossima_azione': return { heading: 'Quando avrai una novità', body: `Entro ${dayLongIT(data.data as string)} ti aggiorniamo su: ${data.azione}. Non è un appuntamento, non devi essere in casa.` }
+    case 'aggiornamento': return { heading: 'Aggiornamento', body: text }
+    case 'orari_proposti': return {
+      heading: 'Scegli un orario',
+      body: `Apri il portale e scegli entro ${dayLongIT(data.rispondi_entro as string)}:\n${(data.fasce as Slot[]).map(slotLabel).join('\n')}\nServe qualcuno in casa. Se non va bene, puoi proporre un altro orario.${moved}${plus}`,
     }
-    case 'risolta': return { heading: 'È tutto a posto?', body: `Il problema risulta risolto: ${data.testo}\nApri il portale e conferma, oppure dicci che il problema c’è ancora.` }
-    case 'respinta': return { heading: 'Segnalazione non accolta', body: data.testo }
+    case 'proposta_ritirata': return { heading: 'Orari non più validi', body: `Gli orari che ti avevamo proposto non valgono più. Ti scriviamo quando c’è una novità.${plus}` }
+    case 'alternativa_accettata':
+    case 'appuntamento_fissato': return {
+      heading: 'Appuntamento confermato',
+      body: `Il tecnico arriva ${slotLabel(data.fascia as Slot)}.${data.presenza === false ? '\nNon serve che tu sia in casa.' : '\nServe qualcuno in casa.'}${moved}${plus}`,
+    }
+    case 'visita_annullata': return { heading: 'Visita annullata', body: `La visita non si fa più: ${text}\nLa segnalazione resta aperta.` }
+    case 'visita_saltata': return { heading: 'Visita da riprogrammare', body: `La visita non è andata a buon fine: ${text}\nTi proponiamo un nuovo orario.` }
+    case 'lavoro_parziale': return { heading: 'Serve un altro intervento', body: `${text}\nLa segnalazione resta aperta. Ti scriviamo per il prossimo passo.` }
+    case 'risolta': return { heading: 'Il problema è risolto?', body: `Cosa è stato fatto: ${text}\nApri il portale e conferma, oppure dicci che il problema c’è ancora.` }
+    case 'respinta': return { heading: 'Segnalazione non accolta', body: text }
+    case 'promemoria_impostato':
+    case 'promemoria_modificato':
+    case 'promemoria_completato':
+    case 'promemoria_annullato':
+      return null
   }
 }
 
 /** Una email per residente, sulla SUA segnalazione: nessuno vede quelle degli altri. */
-async function tellResident(t: Row, action: StaffAction, data: Record<string, string>) {
-  const notice = residentNotice(action, data, t.handler)
+async function tellResident(t: Row, action: StaffAction, data: Record<string, unknown>) {
+  const notice = residentNotice(action, data, t)
   if (notice) await notifyResident(t.created_by, { ticketId: t.id, number: t.number, title: ticketTitle(t), where: await ticketWhere(t.unit_id), ...notice })
 }
 
-export async function actOnTicket(input: { id: unknown; action: unknown } & StaffInput): Promise<Result> {
+export async function actOnTicket(input: { id: unknown; action: unknown; seen: unknown } & StaffInput): Promise<Result> {
   const name = 'actOnTicket'
   const caller = await requireCaller(name, ['super_admin', 'admin'])
   if ('error' in caller) return { ok: false, error: caller.error }
   if (!isStaffAction(input.action)) return { ok: false, error: 'Azione non valida.' }
-  const parsed = parseStaffAction(input.action, input, dayIT(new Date().toISOString()))
+  const now = nowIT()
+  const parsed = parseStaffAction(input.action, input, now)
   if (!parsed.ok) return parsed
   const read = await readMine(name, input.id, caller.role)
   if ('error' in read) return { ok: false, error: read.error }
-  if (!canStaffDo(input.action, read.row.status)) return { ok: false, error: CHANGED }
+  const t = read.row
+  if (!canStaffDo(input.action, t.status)) return { ok: false, error: CHANGED }
+  // La pagina aperta deve mostrare la visita com'è adesso: il residente può aver risposto nel frattempo.
+  if ((t.visit_state ?? '') !== input.seen) return { ok: false, error: CHANGED }
+  if (input.action === 'orari_proposti' && !t.has_resident) return { ok: false, error: 'Questa unità non ha un residente nel portale: registra l’accordo preso a voce.' }
+  if (input.action === 'aggiornamento' && !t.has_resident) return { ok: false, error: 'Questa segnalazione non ha un residente nel portale.' }
+  if (input.action === 'risolta' || input.action === 'respinta') {
+    const block = closeBlock(t, now)
+    if (block) return { ok: false, error: block }
+  }
+  if ((input.action === 'orari_proposti' || input.action === 'appuntamento_fissato') && visitOf(t, now) === 'da_verificare') {
+    return { ok: false, error: 'Prima registra com’è andata la visita, poi ne fissi un’altra.' }
+  }
 
-  const result = await act(name, caller, read.row, input.action, STAFF_ACTIONS[input.action].to, parsed.data)
+  const result = await act(name, caller, t, input.action, STAFF_ACTIONS[input.action].to, { ...parsed.data, visita_vista: input.seen })
   if (!result.ok) return result
-  await tellResident(read.row, input.action, parsed.data)
+  await tellResident(t, input.action, parsed.data)
   refresh()
   return { ok: true }
 }
@@ -267,9 +300,10 @@ export async function actOnGroup(input: { groupId: unknown; action: unknown } & 
   const name = 'actOnGroup'
   const caller = await requireCaller(name, ['super_admin', 'admin'])
   if ('error' in caller) return { ok: false, error: caller.error }
-  if (typeof input.groupId !== 'string' || !isStaffAction(input.action)) return { ok: false, error: 'Azione non valida.' }
+  if (typeof input.groupId !== 'string' || !isStaffAction(input.action) || !GROUP_ACTIONS.includes(input.action)) return { ok: false, error: 'Azione non valida.' }
   const action = input.action
-  const parsed = parseStaffAction(action, input, dayIT(new Date().toISOString()))
+  const now = nowIT()
+  const parsed = parseStaffAction(action, input, now)
   if (!parsed.ok) return parsed
 
   const { data, error } = await (await createClient()).from('tickets').select(ROW).eq('group_id', input.groupId)
@@ -278,7 +312,10 @@ export async function actOnGroup(input: { groupId: unknown; action: unknown } & 
     return { ok: false, error: RETRY }
   }
   const rows = (data ?? []) as Row[]
-  const targets = rows.filter(t => canHandle(t, caller.role) && canStaffDo(action, t.status))
+  const closing = action === 'risolta' || action === 'respinta'
+  const possible = rows.filter(t => canHandle(t, caller.role) && canStaffDo(action, t.status))
+  const targets = possible.filter(t => !closing || closeBlock(t, now) === null)
+  if (targets.length === 0 && possible.length > 0) return { ok: false, error: closeBlock(possible[0], now) ?? RETRY }
   if (targets.length === 0) return { ok: false, error: 'In questa pratica non c’è nessuna segnalazione su cui farlo.' }
 
   let done = 0
@@ -326,7 +363,7 @@ export async function trackObservations(input: { itemId: unknown; observations: 
 
   const category = normalizeEmbed<{ category: string }>(item.maintenance_templates)?.category
   const place = category === 'Ascensore' ? 'Ascensore' : category === 'Coperture' ? 'Tetto o facciata' : 'Locale tecnico'
-  const today = dayIT(new Date().toISOString())
+  const now = nowIT()
   const svc = createServiceClient()
   let created = 0
   for (const o of list) {
@@ -340,11 +377,11 @@ export async function trackObservations(input: { itemId: unknown; observations: 
       continue
     }
     created++
-    // La scadenza scritta nel rapporto diventa la prossima azione.
-    const step = parseStaffAction('prossima_azione', { text: 'Sistemare quanto indicato nel rapporto', date: o.due }, today)
+    // La scadenza scritta nel rapporto diventa il promemoria di chi la segue: qui non c'è un residente da avvisare.
+    const step = parseStaffAction('promemoria_impostato', { text: 'Sistemare quanto indicato nel rapporto', date: o.due }, now)
     if (!step.ok) continue
     const { error: stepError } = await svc.rpc('czero_ticket_act', {
-      p_ticket_id: id, p_event: 'prossima_azione', p_from: 'nuova', p_to: 'in_lavorazione',
+      p_ticket_id: id, p_event: 'promemoria_impostato', p_from: 'nuova', p_to: 'in_lavorazione',
       p_actor_id: caller.userId, p_actor_role: caller.role, p_actor_name: caller.fullName, p_data: step.data,
     })
     if (stepError) console.error(`${name}: scadenza non salvata`, { ticketId: id, stepError })

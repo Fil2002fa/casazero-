@@ -1,4 +1,4 @@
-import { ticketStatusView, type TicketRow, type TicketTone } from '@/lib/tickets'
+import { ticketStatusView, type TicketStateRow, type TicketTone } from '@/lib/tickets'
 import home from '../home.module.css'
 import styles from './segnalazioni.module.css'
 
@@ -10,7 +10,7 @@ const TONE: Record<TicketTone, string> = {
   off: styles.chipOff,
 }
 
-export function TicketChip({ ticket }: { ticket: Pick<TicketRow, 'status' | 'confirmed_at' | 'appointment_date' | 'has_resident'> }) {
-  const { label, tone } = ticketStatusView(ticket, 'residente')
+export function TicketChip({ ticket, now }: { ticket: TicketStateRow; now: string }) {
+  const { label, tone } = ticketStatusView(ticket, 'residente', now)
   return <span className={`${home.chip} ${TONE[tone]}`}>{label}</span>
 }

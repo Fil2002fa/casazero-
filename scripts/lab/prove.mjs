@@ -77,12 +77,15 @@ async function prova(name, fn) {
 const must = (c, why) => { if (!c) throw new Error(why) }
 const sees = (p, t) => p.getByText(t).first().waitFor()
 const text = p => p.locator('body').innerText()
-async function form(p, button, { t, d, h } = {}) {
+async function form(p, button, { t, d, slots } = {}) {
   await p.locator(`main button:has-text("${button}")`).first().click()
   const f = p.locator('main form').first()
   if (t) await (await f.locator('textarea').count() ? f.locator('textarea') : f.locator('input').first()).fill(t)
-  if (d) await f.locator('input[type=date]').fill(d)
-  if (h) await f.locator('input[type=time]').fill(h)
+  if (d) await f.locator('input[type=date]').last().fill(d)
+  if (slots) for (const [i, [g, a, b]] of slots.entries()) {
+    if (i) await f.getByText('Aggiungi una seconda fascia').click()
+    await f.getByLabel('Giorno').nth(i).fill(g); await f.getByLabel('Dalle').nth(i).fill(a); await f.getByLabel('Alle', { exact: true }).nth(i).fill(b)
+  }
   await f.locator('button[type=submit]').click(); await f.waitFor({ state: 'detached' })
 }
 async function report(p, { scope, place, what, photos = 0 }) {
@@ -90,7 +93,7 @@ async function report(p, { scope, place, what, photos = 0 }) {
   if (scope) await p.getByLabel(scope).check()
   await p.getByLabel(place, { exact: true }).check(); await p.fill('#descrizione', what)
   if (photos) { await p.setInputFiles('input[type=file]', Array(photos).fill(PHOTO)); await p.locator(`img[alt="Foto ${photos}"]`).waitFor() }
-  await p.getByText('Invia la segnalazione').click(); await p.waitForURL('**inviata=1'); await sees(p, 'Storico')
+  await p.getByText('Invia la segnalazione').click(); await p.waitForURL('**inviata=1'); await sees(p, 'Vedi aggiornamenti')
   return p.url().split('/').pop().split('?')[0]
 }
 const token = (await (await fetch(`${START}/entra/anna`, { redirect: 'manual' })).headers.get('set-cookie')) ?? ''
@@ -103,6 +106,7 @@ async function api(key, q, method = 'GET', body) {
   return r.ok ? (await r.json()).length : `negato ${r.status}`
 }
 const M = '/admin/residences/00000002-0000-4000-8000-000000000001', G = '/admin/residences/00000002-0000-4000-8000-000000000002'
+const detail = id => `/segnalazioni/${id}`
 let bagno, inviteUrl, familyUrl, adminUrl
 
 // ══ ANNA, residente ══
@@ -142,6 +146,15 @@ await prova('invita un familiare', async () => { const p = await enter('anna', {
 await prova('revoca un invito familiare', async () => { const p = await enter('anna', { at: '/profilo' }); await p.getByText('Genera invito familiare').click(); await p.locator('[role=dialog]').waitFor(); const u = (await p.locator('[role=dialog]').innerHTML()).match(/https?:\/\/[^"'<\s]+\/welcome\/[\w-]+/)[0]; await p.locator('[role=dialog]').getByText('Revoca invito').click(); await p.waitForTimeout(500); await p.locator('[role=dialog] button:has-text("Revoca")').last().click(); await p.locator('[role=dialog]').waitFor({ state: 'detached' }); await p.goto(u); await p.waitForTimeout(800); must(!await p.locator('button:has-text("Google")').count() && /non|revocat|scadut/i.test(await text(p)), 'il link vale ancora') })
 await prova('non entra nelle pagine dell’impresa', async () => { const p = await enter('anna'); for (const u of ['/admin/residences', '/admin/segnalazioni', M]) { await p.goto(APP + u); await p.waitForURL(x => !x.pathname.startsWith('/admin')).catch(() => { throw new Error(`entra in ${u}`) }); must(!(await text(p)).includes('Glicine'), `vede dati in ${u}`) } })
 
+await prova('i nomi nella barra in basso ci sono in ogni pagina, anche su un telefono piccolo', async () => {
+  const p = await enter('anna'); await p.setViewportSize({ width: 320, height: 640 })
+  for (const u of ['/', '/documenti', '/manutenzioni', '/fascicolo', '/profilo', '/segnalazioni', '/segnalazioni/nuova', '/casa', '/cerca', detail(bagno)]) {
+    await p.goto(APP + u); const bar = p.getByRole('navigation', { name: 'Navigazione principale' }); await bar.waitFor()
+    must((await bar.innerText()).split(/\s+/).filter(Boolean).join(' ') === 'Home Documenti Manutenzioni Fascicolo Profilo', `nomi mancanti in ${u}`); must(await bar.locator('[aria-current]').count() === 1, `voce attiva sbagliata in ${u}`)
+    const boxes = await bar.locator('a').evaluateAll(l => l.map(a => { const r = document.createRange(); r.selectNodeContents(a); const b = r.getBoundingClientRect(); return [b.left, b.right] })); must(boxes[0][0] >= 0 && boxes[4][1] <= 320 && boxes.every((b, i) => !i || b[0] >= boxes[i - 1][1]), `nomi sovrapposti in ${u}`)
+  }
+})
+
 // ══ PAOLO, l'altro residente ══
 person = 'Paolo'
 await prova('non vede la segnalazione di Anna', async () => { const p = await enter('paolo', { at: `/segnalazioni/${bagno}` }); await p.waitForTimeout(800); must(!(await text(p)).includes('Macchia di prova'), 'la vede') })
@@ -153,16 +166,52 @@ await prova('dai dati diretti non legge e non scrive cose altrui', async () => {
 person = 'Marco'
 const open = async (p, what) => { await p.goto(`${APP}/admin/segnalazioni`); await p.locator(`tbody tr:has-text("${what}")`).first().click(); await sees(p, 'Storico') }
 await prova('vede la segnalazione di Anna con le foto', async () => { const p = await enter('marco'); await open(p, 'Macchia di prova'); must(await p.locator('main img').count() >= 2, 'foto assenti') })
-await prova('la prende in carico e indica l’impianto', async () => { const p = await enter('marco'); await open(p, 'Macchia di prova'); await p.getByText('Prendi in carico').click(); await p.locator('button:has-text("Segna come risolta")').waitFor(); await p.selectOption('#sistema', 'idrico_sanitario'); await sees(p, 'Rossi Impianti') })
-await prova('sceglie chi interviene, prossima azione e appuntamento', async () => { const p = await enter('marco'); await open(p, 'Macchia di prova'); await form(p, 'Chi interviene', { t: 'Rossi Impianti (prova)' }); await form(p, 'Prossima azione', { t: 'Sopralluogo', d: day(3) }); await form(p, 'Fissa appuntamento', { t: 'Serve accesso al bagno', d: day(2), h: '09:30' }); const a = await enter('anna', { at: `/segnalazioni/${bagno}` }); await sees(a, '09:30') })
-await prova('la segna risolta, Anna la riapre, lui chiude, lei conferma', async () => {
-  const m = await enter('marco'), a = await enter('anna'); await open(m, 'Macchia di prova'); await form(m, 'Segna come risolta', { t: 'Rifatto il silicone' })
-  await a.goto(`${APP}/segnalazioni/${bagno}`); await a.getByText('No, c’è ancora').click(); await a.fill('#ancora', 'È ancora umida'); await a.locator('button:has-text("Riapri")').click(); await sees(a, 'Riaperta')
-  await m.reload(); await form(m, 'Segna come risolta', { t: 'Cambiato lo scarico' }); await a.reload(); await a.getByText('Sì, risolto').click(); await sees(a, 'Confermato')
+await prova('la prende in carico e indica l’impianto', async () => { const p = await enter('marco'); await open(p, 'Macchia di prova'); await p.getByText('Prendi in carico').click(); await p.locator('button:has-text("Risolto senza visita")').waitFor(); await p.selectOption('#sistema', 'idrico_sanitario'); await sees(p, 'Rossi Impianti') })
+await prova('un promemoria solo, che Anna non può leggere nemmeno dai dati', async () => {
+  const p = await enter('marco'); await open(p, 'Macchia di prova'); await form(p, 'Imposta un promemoria', { t: 'Chiamare il magazzino', d: day(2) }); await sees(p, 'Chiamare il magazzino')
+  await form(p, 'Modifica', { t: 'Sentire Rossi', d: day(3) }); await sees(p, 'Sentire Rossi'); must(await p.locator('button:has-text("Imposta un promemoria")').count() === 0, 'se ne può mettere un secondo')
+  must(await api('marco', `ticket_reminders?ticket_id=eq.${bagno}`) === 1, 'non è uno solo'); must(await api('anna', `ticket_reminders?ticket_id=eq.${bagno}`) === 0, 'Anna legge il promemoria')
+  must(await api('anna', `ticket_events?ticket_id=eq.${bagno}&internal=is.true`) === 0, 'Anna legge gli eventi interni'); must(await api('marco', `ticket_events?ticket_id=eq.${bagno}&internal=is.true`) >= 2, 'Marco non li vede')
+  const a = await enter('anna', { at: detail(bagno) }); await a.getByText('Vedi aggiornamenti').click(); must(!/magazzino|Sentire Rossi/.test(await a.content()), 'Anna lo vede nella pagina')
+  await p.locator('button:text-is("Fatto")').click(); await p.locator('button:has-text("Imposta un promemoria")').waitFor()
+})
+await prova('chi interviene e aggiornamento promesso arrivano ad Anna', async () => { const p = await enter('marco'); await open(p, 'Macchia di prova'); await form(p, 'Indica chi interviene', { t: 'Rossi Impianti (prova)' }); await form(p, 'Prometti un aggiornamento', { t: 'il ricambio', d: day(1) }); const a = await enter('anna', { at: detail(bagno) }); await sees(a, 'Rossi Impianti'); await sees(a, 'Prossimo aggiornamento'); await sees(a, 'il ricambio') })
+await prova('propone due orari, Anna ne sceglie uno e vede anche l’aggiornamento', async () => {
+  const p = await enter('marco'); await open(p, 'Macchia di prova'); await form(p, 'Proponi orari', { slots: [[day(4), '09:00', '11:00'], [day(5), '14:00', '16:00']] }); await sees(p, 'Aspetti la scelta del residente'); await sees(p, 'C’è una proposta di orario aperta')
+  const a = await enter('anna'); await sees(a, 'Scegli un orario entro'); await a.goto(APP + detail(bagno)); await a.locator('label:has-text("tra le 14 e le 16")').click(); await a.locator('button:has-text("Conferma ")').click(); await sees(a, 'Appuntamento confermato'); await sees(a, 'Arrivo tra le 14 e le 16'); await sees(a, 'Prossimo aggiornamento')
+  await p.reload(); await sees(p, 'Appuntamento confermato'); await sees(p, 'La visita deve ancora avvenire'); must(await p.locator('main button:has-text("Risolto")').count() === 0, 'si può chiudere prima della visita')
+})
+await prova('una pagina vecchia non annulla la scelta di Anna', async () => {
+  const p = await enter('marco'), v = await enter('marco'); await open(p, 'Senza rete'); await p.getByText('Prendi in carico').click(); await form(p, 'Proponi orari', { slots: [[day(4), '09:00', '11:00']] }); await v.goto(p.url()); await v.getByText('Ritira la proposta').waitFor()
+  const a = await enter('anna', { at: detail(p.url().split('/').pop()) }); await a.locator('button:has-text("Conferma ")').click(); await sees(a, 'Appuntamento confermato'); await v.getByText('Ritira la proposta').click(); await sees(v, 'Lo stato è cambiato nel frattempo')
+})
+await prova('Anna cambia orario, Marco conferma quello nuovo', async () => {
+  const a = await enter('anna', { at: detail(bagno) }); await a.getByText('Cambia orario').click(); await sees(a, 'viene annullato'); await a.getByText('Proponi un altro orario').click(); await a.getByLabel('Giorno').fill(day(6)); await a.getByLabel('Dalle').fill('15:00'); await a.getByLabel('Alle', { exact: true }).fill('17:30'); await a.getByText('Invia la richiesta').click(); await sees(a, 'Non è ancora un appuntamento')
+  const p = await enter('marco', { at: '/admin/segnalazioni?stato=da_fare' }); await sees(p, 'Il residente chiede un altro orario'); await open(p, 'Macchia di prova'); await p.getByText('Conferma questo orario').click(); await sees(p, 'Appuntamento confermato'); await a.reload(); await sees(a, 'Arrivo tra le 15 e le 17:30')
+})
+await prova('Anna chiede di essere richiamata, Marco registra l’accordo', async () => {
+  const p = await enter('marco'); await open(p, 'Macchia di prova'); await form(p, 'Annulla la visita', { t: 'Tecnico malato' }); await form(p, 'Proponi orari', { slots: [[day(7), '09:00', '11:00']] })
+  const a = await enter('anna', { at: detail(bagno) }); await a.getByText('Nessun orario va bene').click(); await a.getByText('Chiedi di essere richiamato').click(); await a.locator('main form button[type=submit]').click(); await sees(a, 'Ti facciamo richiamare'); await sees(a, 'non devi fare altro')
+  await p.reload(); await sees(p, 'chiede di essere richiamato'); await form(p, 'Registra l’accordo', { slots: [[day(0), '00:01', '00:02']] }); await sees(p, 'Com’è andata la visita?')
+})
+await prova('visita saltata e lavoro a metà lasciano aperta la segnalazione', async () => {
+  const a = await enter('anna', { at: detail(bagno) }); await a.getByText('Il tecnico non è arrivato').click(); await a.getByText('Sì, non è arrivato').click(); await sees(a, 'Visita da riprogrammare')
+  const p = await enter('marco'); await open(p, 'Macchia di prova'); await sees(p, 'Visita da riprogrammare'); await form(p, 'Già concordata a voce', { slots: [[day(0), '00:01', '00:02']] }); await form(p, 'Serve altro lavoro', { t: 'Va ordinato il sifone' }); await sees(p, 'Nessuna visita fissata'); await sees(p, 'Va ordinato il sifone')
+})
+await prova('la segna risolta, Anna la riapre anche senza spiegare, poi conferma', async () => {
+  const m = await enter('marco'), a = await enter('anna'); await open(m, 'Macchia di prova'); await form(m, 'Risolto senza visita', { t: 'Rifatto il silicone' })
+  await a.goto(APP + detail(bagno)); await sees(a, 'Il problema è risolto?'); await a.getByText('No, c’è ancora').click(); await a.locator('button:has-text("Riapri")').click(); await sees(a, 'Ora tocca all’impresa')
+  await a.getByText('Aggiungi dettagli').click(); await a.fill('#dettagli', 'È ancora umida in basso'); await a.locator('main form button[type=submit]').click(); await sees(a, 'Dettagli inviati')
+  await m.goto(`${APP}/admin/segnalazioni?stato=da_fare`); await sees(m, 'Riaperta'); await open(m, 'Macchia di prova'); await sees(m, 'Intervento precedente: Rifatto il silicone'); await sees(m, 'È ancora umida in basso')
+  await form(m, 'Risolto senza visita', { t: 'Cambiato lo scarico' }); await a.reload(); await a.getByText('Sì, risolto').click(); await sees(a, 'Risolta e confermata')
+})
+await prova('dai dati non si chiude con una visita futura', async () => {
+  const p = await enter('marco'); await open(p, 'Senza rete'); await sees(p, 'La visita deve ancora avvenire'); const id = p.url().split('/').pop()
+  must(String(await api('anna', `tickets?id=eq.${id}`, 'PATCH', { status: 'risolta' })).startsWith('negato'), 'Anna scrive'); must(String(await api('marco', `tickets?id=eq.${id}`, 'PATCH', { status: 'risolta' })).startsWith('negato'), 'Marco scrive')
 })
 await prova('rifiuta una richiesta solo con un motivo', async () => { const p = await enter('marco'); await open(p, 'Doppio clic'); await p.locator('main button:has-text("Non")').first().click(); const f = p.locator('main form').first(); await f.locator('button[type=submit]').click(); await p.locator('main [role=alert]').first().waitFor(); await f.locator('textarea, input').first().fill('Prova di rifiuto'); await f.locator('button[type=submit]').click(); await f.waitFor({ state: 'detached' }); await sees(p, 'Prova di rifiuto') })
 await prova('registra una richiesta arrivata al telefono', async () => { const p = await enter('marco', { at: '/admin/segnalazioni/nuova' }); await p.selectOption('#residenza', { label: 'Residenza Magnolia' }); await p.selectOption('#unita', { label: 'Unità 2' }); await p.selectOption('#luogo', 'Camera'); await p.fill('#cosa', 'Telefonata di Paolo'); await p.locator('button:has-text("Registra")').click(); await sees(p, 'Richiesta fatta a voce'); const r = await enter('paolo', { at: '/segnalazioni' }); await sees(r, 'Telefonata di Paolo') })
-await prova('due schede insieme: la seconda viene avvisata', async () => { const a = await enter('marco'), b = await enter('marco'); await open(a, 'Senza rete'); await b.goto(a.url()); await b.getByText('Prendi in carico').waitFor(); await a.getByText('Prendi in carico').click(); await a.locator('button:has-text("Segna come risolta")').waitFor(); await b.getByText('Prendi in carico').click(); await sees(b, 'Lo stato è cambiato nel frattempo') })
+await prova('due schede insieme: la seconda viene avvisata', async () => { const n = await enter('anna'); await report(n, { place: 'Corridoio', what: 'Due schede aperte' }); const a = await enter('marco'), b = await enter('marco'); await open(a, 'Due schede aperte'); await b.goto(a.url()); await b.getByText('Prendi in carico').waitFor(); await a.getByText('Prendi in carico').click(); await a.locator('button:has-text("Risolto senza visita")').waitFor(); await b.getByText('Prendi in carico').click(); await sees(b, 'Lo stato è cambiato nel frattempo') })
 await prova('apre la scheda di un’unità', async () => { const p = await enter('marco', { at: M }); await p.locator('tbody tr:has-text("Unità 1")').click(); await sees(p, 'Chi ci abita'); must(!(await text(p)).includes('Ricevuta mia'), 'vede i documenti privati di Anna') })
 await prova('crea una residenza nuova', async () => { const p = await enter('marco', { at: '/admin/residences/new' }); await p.fill('[name=name]', 'Residenza Tiglio'); await p.fill('[name=address]', 'Via Nuova 5, Treviso'); await p.fill('[name=delivery_date]', day(-30)); await p.locator('main button:visible:has-text("Avanti")').click(); await p.locator('main label:visible:has-text("Ascensore")').first().click(); await p.locator('main button:visible:has-text("Avanti")').click(); for (const n of (await p.locator('main input[type=number]:visible').all()).slice(0, 2)) await n.fill('2'); await p.locator('main button:visible:has-text("Genera")').first().click(); await p.locator('main button:visible:has-text("Crea residenza")').click(); await p.waitForURL(u => !u.pathname.endsWith('/new')); await p.goto(`${APP}/admin/residences`); await sees(p, 'Residenza Tiglio') })
 await prova('aggiunge un’unità', async () => { const p = await enter('marco', { at: `${G}/units` }); await p.locator('main button:has-text("Aggiungi")').click(); await p.getByPlaceholder('Etichetta').fill('Unità 9'); await p.locator('button:text-is("Crea")').click(); await sees(p, 'Unità 9') })
@@ -206,7 +255,7 @@ person = 'Laura'
 await prova('vede solo la residenza che segue', async () => { const p = await enter('laura', { at: '/admin/residences' }); await sees(p, 'Residenza Magnolia'); must(!(await text(p)).includes('Glicine'), 'vede Glicine') })
 await prova('non vede le segnalazioni degli appartamenti', async () => { const p = await enter('laura', { at: `/admin/segnalazioni/${bagno}` }); await p.waitForTimeout(800); must(!(await text(p)).includes('Macchia di prova'), 'la vede') })
 await prova('unisce due segnalazioni uguali in una pratica', async () => { const p = await enter('laura'); await open(p, 'Acqua dal soffitto, posto 1'); await p.locator('fieldset label:has-text("nota di Paolo") input').check(); await p.fill('#nome-pratica', 'Perdita nel garage'); await p.getByText('Crea la pratica').click(); await sees(p, 'Fa parte di') })
-await prova('aggiorna la pratica e i residenti lo sanno, senza vedere gli altri', async () => { const p = await enter('laura'); await open(p, 'Acqua dal soffitto, posto 1'); await p.locator('a:has-text("Perdita nel garage")').first().click(); await sees(p, 'Aggiorna tutte insieme'); await p.locator('button:has-text("Prossima azione")').click(); const f = p.locator('main form').first(); await f.locator('input').first().fill('Arriva l’impermeabilizzatore'); await f.locator('input[type=date]').fill(day(5)); await f.locator('button[type=submit]').click(); await sees(p, 'Aggiornate 2'); const a = await enter('anna', { at: '/segnalazioni' }); await a.locator('main a:has-text("posto 1")').first().click(); await sees(a, 'impermeabilizzatore'); must(!(await a.content()).includes('nota di Paolo'), 'Anna vede le parole di Paolo') })
+await prova('aggiorna la pratica e i residenti lo sanno, senza vedere gli altri', async () => { const p = await enter('laura'); await open(p, 'Acqua dal soffitto, posto 1'); await p.locator('a:has-text("Perdita nel garage")').first().click(); await sees(p, 'Aggiorna tutte insieme'); await p.locator('button:has-text("Prometti un aggiornamento")').click(); const f = p.locator('main form').first(); await f.locator('input').first().fill('Arriva l’impermeabilizzatore'); await f.locator('input[type=date]').fill(day(5)); await f.locator('button[type=submit]').click(); await sees(p, 'Aggiornate 2'); const a = await enter('anna', { at: '/segnalazioni' }); await a.locator('main a:has-text("posto 1")').first().click(); await sees(a, 'impermeabilizzatore'); must(!(await a.content()).includes('nota di Paolo'), 'Anna vede le parole di Paolo') })
 await prova('passa una segnalazione all’impresa', async () => { const p = await enter('laura'); await open(p, 'La luce della cabina'); await p.getByText('Passa all’impresa').click(); await p.getByText('Sì, passala').click(); await sees(p, 'La segue impresa'); const m = await enter('marco', { at: '/admin/segnalazioni' }); await sees(m, 'La luce della cabina') })
 await prova('prende in carico una manutenzione', async () => { const p = await enter('laura', { at: '/admin/manutenzioni' }); const b = p.locator('main button:has-text("Prendi in carico")'); await b.first().waitFor(); const n = await b.count(); must(n > 0, 'niente da prendere'); await b.first().click(); await p.waitForFunction(k => [...document.querySelectorAll('main button')].filter(x => x.innerText.includes('Prendi in carico')).length < k, n) })
 await prova('fa leggere il rapporto all’AI, controlla e salva', async () => {

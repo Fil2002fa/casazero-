@@ -26,11 +26,12 @@ export function AnswerForm({ id, reply }: { id: string; reply: string | null }) 
 
   return (
     <section className={styles.ask} aria-label="Conferma">
-      <h2>È tutto a posto?</h2>
-      {reply && <p>{reply}</p>}
+      {reply && <><p className={styles.boxTitle}>Cosa è stato fatto</p><p>{reply}</p></>}
+      <h2>Il problema è risolto?</h2>
+      <p>Se c’è ancora, la segnalazione torna aperta e tocca a chi la segue.</p>
       {reopening && (
         <div className={styles.field} style={{ marginBottom: 12 }}>
-          <label className={styles.label} htmlFor="ancora">Cosa non va ancora</label>
+          <label className={styles.label} htmlFor="ancora">Cosa non va ancora <span className={styles.hint}>(facoltativo)</span></label>
           <textarea id="ancora" autoFocus className={styles.text} style={{ minHeight: 88 }} maxLength={TICKET_MAX_TEXT} value={note} onChange={e => setNote(e.target.value)} />
         </div>
       )}

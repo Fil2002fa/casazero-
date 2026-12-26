@@ -5,7 +5,8 @@ import { requireRole } from '@/lib/auth'
 import { PageHeader } from '@/components/PageHeader'
 import { normalizeEmbed } from '@/lib/postgrest-embed'
 import { pluralize } from '@/lib/pluralize'
-import { canHandle, dayIT, sortQueue } from '@/lib/tickets'
+import { canHandle, sortQueue } from '@/lib/tickets'
+import { nowIT } from '@/lib/ticket-visits'
 import { StaffActions } from '../../StaffActions'
 import { TicketTable } from '../../TicketTable'
 import { TICKET_LIST_SELECT, toListRow, toTableRow } from '../../rows'
@@ -27,8 +28,8 @@ export default async function PraticaPage({ params }: { params: Promise<{ groupI
     return <p role="alert" className="bg-surface rounded-xl border border-border p-6 text-sm">Non è stato possibile caricare la pratica. Riprova tra poco.</p>
   }
 
-  const today = dayIT(new Date().toISOString())
-  const rows = sortQueue(((data ?? []) as unknown as Record<string, unknown>[]).map(toListRow), today)
+  const now = nowIT()
+  const rows = sortQueue(((data ?? []) as unknown as Record<string, unknown>[]).map(toListRow), now)
   const mine = rows.filter(t => canHandle(t, profile.role))
   return (
     <div className="space-y-6">
@@ -41,10 +42,10 @@ export default async function PraticaPage({ params }: { params: Promise<{ groupI
         <section className="bg-surface rounded-xl border border-border p-4 lg:p-6">
           <h2 className="text-sm font-medium text-neutral-900">Aggiorna tutte insieme</h2>
           <p className="text-sm text-neutral-500 mt-1 mb-4">Ogni residente riceve la sua email, sulla sua segnalazione. Nessuno vede quelle degli altri.</p>
-          <StaffActions target={{ groupId }} statuses={mine.map(t => t.status)} today={today} />
+          <StaffActions groupId={groupId} statuses={mine.map(t => t.status)} today={now.slice(0, 10)} />
         </section>
       )}
-      {rows.length > 0 ? <TicketTable rows={rows.map(t => toTableRow(t, today))} /> : (
+      {rows.length > 0 ? <TicketTable rows={rows.map(t => toTableRow(t, now))} /> : (
         <p className="bg-surface rounded-xl border border-border px-6 py-12 text-center text-sm text-neutral-500">Nessuna segnalazione in questa pratica.</p>
       )}
     </div>

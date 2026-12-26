@@ -1,18 +1,20 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { Check, ChevronLeft } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { requireProfile } from '@/lib/auth'
-import { formatDateIT } from '@/lib/formatDate'
 import { loadTicket } from '@/lib/tickets.server'
 import {
-  HANDLER_LABELS, TICKET_SCOPE_LABELS, awaitsConfirmation, formatInstantIT, nextStep, residentEvents, ticketEventView, ticketTitle,
+  TICKET_SCOPE_LABELS, awaitsConfirmation, formatInstantIT, isOpenTicket, residentEvents, ticketEventView, ticketTitle,
 } from '@/lib/tickets'
+import { dayLongIT, nowIT, visitOf } from '@/lib/ticket-visits'
 import home from '../../home.module.css'
 import styles from '../segnalazioni.module.css'
 import { TicketChip } from '../TicketChip'
 import { AnswerForm } from './AnswerForm'
+import { DetailsForm } from './DetailsForm'
+import { VisitCard } from './VisitCard'
 
 export const metadata: Metadata = { title: 'Segnalazione' }
 
@@ -37,8 +39,12 @@ export default async function SegnalazionePage({ params, searchParams }: {
 
   const { ticket: t, photos, photosMissing } = detail
   const events = residentEvents(detail.events)
-  const step = nextStep(t)
-  const who = t.assignee_name ?? null
+  const now = nowIT()
+  const who = t.handler === 'impresa' ? 'l’impresa' : 'l’amministratore'
+  const toWho = t.handler === 'impresa' ? 'all’impresa' : 'all’amministratore'
+  const visit = visitOf(t, now)
+  const open = isOpenTicket(t.status)
+  const late = t.next_action_date !== null && t.next_action_date < now.slice(0, 10)
   const closing = t.status === 'respinta' || (t.status === 'risolta' && !awaitsConfirmation(t))
 
   return (
@@ -46,7 +52,7 @@ export default async function SegnalazionePage({ params, searchParams }: {
       {back}
       <h1 className={home.pageTitle}>{ticketTitle(t)}</h1>
       <div className={styles.head}>
-        <TicketChip ticket={t} />
+        <TicketChip ticket={t} now={now} />
         <span>n. {t.number} · {TICKET_SCOPE_LABELS[t.scope]}</span>
       </div>
 
@@ -59,14 +65,24 @@ export default async function SegnalazionePage({ params, searchParams }: {
 
       {awaitsConfirmation(t) && <AnswerForm id={t.id} reply={t.reply} />}
 
-      {(t.status === 'nuova' || t.status === 'in_lavorazione') && (
-        <section className={styles.step} aria-label="Prossimo passo">
-          <p className={styles.stepLabel}>{step ? 'Prossimo passo' : 'A che punto siamo'}</p>
-          <p className={styles.stepTitle}>
-            {step ? step.text : t.status === 'nuova' ? 'In attesa di una prima risposta' : 'Presa in carico, senza ancora una data'}
-          </p>
+      {/* Una cosa sola in evidenza: la visita se c'è, altrimenti a chi tocca. */}
+      {t.status === 'in_lavorazione' && visit !== 'nessuna' && <VisitCard key={`${t.visit_state}-${t.updated_at}`} ticket={t} now={now} who={who} />}
+      {open && visit === 'nessuna' && (
+        <section className={styles.step} aria-label="A che punto siamo">
+          <p className={styles.stepLabel}>{t.reopened ? 'Segnalazione riaperta' : 'A che punto siamo'}</p>
+          <p className={styles.stepTitle}>{t.status === 'nuova' ? 'In attesa di una prima risposta' : t.reopened ? `Ora tocca ${toWho}` : 'Presa in carico'}</p>
           <p className={styles.stepWho}>
-            {[step ? formatDateIT(step.date) : null, who ? `Interviene: ${who}` : `La segue: ${HANDLER_LABELS[t.handler].toLowerCase()}`].filter(Boolean).join(' · ')}
+            {t.reopened ? `Abbiamo avvisato ${who}. ` : t.assignee_name ? `Interviene ${t.assignee_name}. ` : `Se ne occupa ${who}. `}
+            Gli aggiornamenti arrivano qui. Per ora non devi fare altro.
+          </p>
+        </section>
+      )}
+      {open && t.next_action && t.next_action_date && (
+        <section className={styles.box} aria-label="Prossimo aggiornamento">
+          <p className={styles.boxTitle}>Prossimo aggiornamento</p>
+          <p>
+            {late ? <span className={styles.late}>In ritardo. Era previsto entro {dayLongIT(t.next_action_date)}: </span> : `Entro ${dayLongIT(t.next_action_date)} ti scriviamo una novità su: `}
+            {t.next_action}
           </p>
         </section>
       )}
@@ -94,8 +110,10 @@ export default async function SegnalazionePage({ params, searchParams }: {
         {photosMissing && <p className={styles.note}>Alcune foto non si caricano in questo momento.</p>}
       </section>
 
-      <section aria-label="Storico">
-        <div className={home.sectionHeader}><h2 className={home.sectionTitle}>Storico</h2></div>
+      {open && <DetailsForm id={t.id} />}
+
+      <details className={styles.updates}>
+        <summary>Vedi aggiornamenti ({events.length}) <ChevronRight size={17} aria-hidden="true" /></summary>
         <ol className={styles.timeline}>
           {events.map(e => {
             const view = ticketEventView(e)
@@ -108,7 +126,7 @@ export default async function SegnalazionePage({ params, searchParams }: {
             )
           })}
         </ol>
-      </section>
+      </details>
       {t.status === 'respinta' && (
         <Link href="/segnalazioni/nuova" className={styles.secondary} style={{ marginTop: 22 }}>Invia una nuova segnalazione</Link>
       )}
