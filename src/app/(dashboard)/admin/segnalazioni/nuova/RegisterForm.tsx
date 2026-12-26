@@ -9,10 +9,12 @@ import { registerTicket } from '../actions'
 
 type Residence = { id: string; name: string; units: { id: string; label: string }[] }
 
-export function RegisterForm({ residences, commonOnly }: { residences: Residence[]; commonOnly: boolean }) {
+export function RegisterForm({ residences, commonOnly, initialUnit }: { residences: Residence[]; commonOnly: boolean; initialUnit?: string }) {
   const router = useRouter()
-  const [residenceId, setResidenceId] = useState(residences.length === 1 ? residences[0].id : '')
-  const [unitId, setUnitId] = useState('')
+  // Aperta dalla scheda di un'unità: residenza e unità sono già scelte.
+  const start = residences.find(r => r.units.some(u => u.id === initialUnit))
+  const [residenceId, setResidenceId] = useState(start?.id ?? (residences.length === 1 ? residences[0].id : ''))
+  const [unitId, setUnitId] = useState(start && initialUnit ? initialUnit : '')
   const [scope, setScope] = useState<TicketScope>(commonOnly ? 'parti_comuni' : 'appartamento')
   const [place, setPlace] = useState('')
   const [description, setDescription] = useState('')

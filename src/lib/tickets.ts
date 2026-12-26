@@ -284,7 +284,7 @@ export function ticketStatusView(t: TicketStateRow, who: 'residente' | 'impresa'
         ? { label: 'Serve la tua conferma', tone: 'ask' }
         : { label: 'Risolta, senza conferma', tone: 'done' }
     case 'respinta':
-      return { label: 'Non accolta', tone: 'off' }
+      return { label: 'Chiusa senza intervento', tone: 'off' }
   }
 }
 
@@ -428,7 +428,7 @@ const EVENT_LABELS: Record<TicketEventType, string> = {
   presa_in_carico: 'Presa in carico',
   appuntamento_fissato: 'Appuntamento registrato',
   risolta: 'Segnata come risolta',
-  respinta: 'Non accolta',
+  respinta: 'Chiusa senza intervento',
   confermata: 'Confermato: è tutto a posto',
   riaperta: 'Riaperta: il problema c’è ancora',
   impianto_indicato: 'Impianto indicato',

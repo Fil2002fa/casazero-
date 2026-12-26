@@ -6,9 +6,10 @@ import { compareUnitLabels } from '@/lib/unit-utils'
 import { unitLabelWithPrefix } from '@/lib/formatUnitLabel'
 import { RegisterForm } from './RegisterForm'
 
-export const metadata: Metadata = { title: 'Registra una richiesta' }
+export const metadata: Metadata = { title: 'Nuova segnalazione' }
 
-export default async function RegistraRichiestaPage() {
+export default async function RegistraRichiestaPage({ searchParams }: { searchParams: Promise<{ unita?: string }> }) {
+  const { unita } = await searchParams
   const profile = await requireRole(['admin', 'super_admin'])
   const isBuilder = profile.role === 'super_admin'
   const supabase = await createClient()
@@ -23,12 +24,12 @@ export default async function RegistraRichiestaPage() {
     <div className="space-y-6 max-w-2xl">
       <PageHeader
         back={{ href: '/admin/segnalazioni', label: isBuilder ? 'Post-vendita' : 'Parti comuni' }}
-        title="Registra una richiesta"
+        title="Nuova segnalazione"
         description="Ti hanno chiamato o scritto? Mettila qui, così non si perde. Il residente la trova nel portale."
       />
       {error || residences.length === 0
         ? <p role="alert" className="bg-surface rounded-xl border border-border p-6 text-sm">{error ? 'Non è stato possibile caricare le residenze. Riprova tra poco.' : 'Non ci sono ancora unità su cui registrare una richiesta.'}</p>
-        : <RegisterForm residences={residences} commonOnly={!isBuilder} />}
+        : <RegisterForm residences={residences} commonOnly={!isBuilder} initialUnit={unita} />}
     </div>
   )
 }

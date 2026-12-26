@@ -35,12 +35,12 @@ export function SistemaPicker({ id, sistema }: { id: string; sistema: string | n
   const { run, error, isPending } = useRun()
   return (
     <div>
-      <Label htmlFor="sistema">Impianto coinvolto</Label>
+      <Label htmlFor="sistema" className="sr-only">A quale impianto riguarda?</Label>
       <Select id="sistema" value={sistema ?? ''} disabled={isPending} onChange={e => run(() => setTicketSistema({ id, sistema: e.target.value }), 'Impianto salvato.')}>
         <option value="" disabled>Scegli</option>
         {SISTEMI.map(s => <option key={s} value={s}>{SISTEMA_LABELS[s]}</option>)}
       </Select>
-      <FieldHelp>Serve a trovare chi l’ha installato. Il residente non lo vede.</FieldHelp>
+      <FieldHelp>Lo scegli tu: serve a trovare chi l’ha fatto. Il residente non lo vede.</FieldHelp>
       {error && <p role="alert" className="mt-1 text-xs text-status-overdue">{error}</p>}
     </div>
   )

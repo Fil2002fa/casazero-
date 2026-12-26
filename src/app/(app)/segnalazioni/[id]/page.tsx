@@ -89,7 +89,7 @@ export default async function SegnalazionePage({ params, searchParams }: {
 
       {closing && t.reply && (
         <section className={styles.box}>
-          <p className={styles.boxTitle}>{t.status === 'respinta' ? 'Perché non è stata accolta' : 'Cosa è stato fatto'}</p>
+          <p className={styles.boxTitle}>{t.status === 'respinta' ? 'Perché è stata chiusa' : 'Cosa è stato fatto'}</p>
           <p>{t.reply}</p>
         </section>
       )}

@@ -7,11 +7,10 @@ import { ActForm, useAct, type FormAction } from './ActForm'
 import { actOnGroup } from './actions'
 
 const LABELS: Partial<Record<FormAction, string>> = {
-  prossima_azione: 'Prometti un aggiornamento',
-  aggiornamento: 'Invia una novità',
-  incaricato: 'Chi interviene',
+  aggiornamento: 'Scrivi ai residenti',
+  incaricato: 'Chi va sul posto',
   risolta: 'Segna come risolte',
-  respinta: 'Non accogliere',
+  respinta: 'Non serve intervenire',
 }
 
 /** Gli atti di una pratica: lo stesso aggiornamento per tutte le segnalazioni collegate. */

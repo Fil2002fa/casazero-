@@ -1,7 +1,10 @@
 'use client'
 
 import { useState } from 'react'
-import { Button } from '@/components/ui/Button'
+import { Phone } from 'lucide-react'
+import { Button, buttonVariants } from '@/components/ui/Button'
+import { useToast } from '@/components/ui/Toast'
+import { whatsappNumber, whatsappUrl } from '@/lib/supplier-message'
 import { closeBlock, type TicketReminder, type TicketRow } from '@/lib/tickets'
 import { arrivalLabel, dayLongIT, slotLabel, visitOf, type Slot } from '@/lib/ticket-visits'
 import { formatDateIT } from '@/lib/formatDate'
@@ -23,10 +26,14 @@ function useDesk(t: Desk) {
 }
 
 /** Una mossa per situazione: in evidenza c'è solo quella che serve adesso. */
-export function TicketDesk({ ticket: t, now, suppliers, reopenedNote }: {
+export function TicketDesk({ ticket: t, now, suppliers, contact, supplier, hasReminder, reopenedNote }: {
   ticket: Desk
   now: string
   suppliers: string[]
+  contact: { name: string | null; phone: string | null } | null
+  /** Messaggio già scritto per chi va sul posto, e il suo numero se lo conosciamo. */
+  supplier: { phone: string | null; message: string } | null
+  hasReminder: boolean
   /** Cosa ha scritto il residente riaprendo, e cosa era stato fatto prima. */
   reopenedNote: { why: string | null; before: string | null } | null
 }) {
@@ -36,16 +43,32 @@ export function TicketDesk({ ticket: t, now, suppliers, reopenedNote }: {
   const common = t.scope === 'parti_comuni'
   const appointment: Slot = { data: t.appointment_date ?? '', dalle: t.appointment_time ?? '', alle: t.appointment_end ?? '' }
   const block = closeBlock(t, now)
+  const recheck: FormAction = hasReminder ? 'promemoria_modificato' : 'promemoria_impostato'
+  // Gli orari già proposti si correggono, non si riscrivono. Quelli passati non valgono più.
+  const proposed = visit === 'proposta' || visit === 'proposta_scaduta' ? (t.visit_slots ?? []).filter(s => s.data > today) : []
+  const firstName = contact?.name?.trim().split(/\s+/)[0] ?? 'il residente'
 
   const button = (a: FormAction, label: string, primary = false) => (
     <Button key={a} variant={primary && !d.open ? 'primary' : 'secondary'} aria-expanded={d.open === a} disabled={d.isPending} onClick={() => d.toggle(a)}
       className={d.open === a ? 'border-brand-dark text-brand-dark' : undefined}>{label}</Button>
   )
+  const call = contact?.phone && (
+    <a href={`tel:${contact.phone.replace(/[^\d+]/g, '')}`} className={buttonVariants('secondary')}>
+      <Phone className="w-4 h-4 mr-2" strokeWidth={1.6} aria-hidden="true" />Chiama {firstName}
+    </a>
+  )
+  const initial = (a: FormAction) => {
+    switch (a) {
+      case 'incaricato': return { text: t.assignee_name ?? '' }
+      case 'orari_proposti': return { slots: proposed }
+      case recheck: return { text: `Controllare se ${t.assignee_name ?? 'la ditta'} ha fissato la visita`.slice(0, 120) }
+      default: return undefined
+    }
+  }
   const form = (where: FormAction[]) => d.open && where.includes(d.open) && (
     <ActForm key={d.open} action={d.open} today={today} suppliers={suppliers} error={d.error} isPending={d.isPending} onCancel={d.close}
-      accessDefault={!common}
-      initial={d.open === 'incaricato' ? { text: t.assignee_name ?? '' } : d.open === 'prossima_azione' ? { text: t.next_action ?? '' } : undefined}
-      warning={visit === 'confermata' && (d.open === 'orari_proposti' || d.open === 'appuntamento_fissato') ? `La visita di ${slotLabel(appointment)} viene annullata. Il residente è avvisato: avvisa tu chi doveva intervenire.` : null}
+      accessDefault={!common} initial={initial(d.open)}
+      warning={visit === 'confermata' && (d.open === 'orari_proposti' || d.open === 'appuntamento_fissato') ? `La visita di ${slotLabel(appointment)} viene annullata. Il residente è avvisato: avvisa tu chi doveva andare.` : null}
       onSubmit={input => d.run(d.open!, input, d.done)} />
   )
   const loose = d.error && !d.open && <p role="alert" className="text-sm text-status-overdue">{d.error}</p>
@@ -55,57 +78,56 @@ export function TicketDesk({ ticket: t, now, suppliers, reopenedNote }: {
       <section className={`${CARD} space-y-4`} aria-label="Cosa fare adesso">
         <div>
           <h2 className="text-lg font-semibold text-text-primary">Nessuno l’ha ancora presa in carico</h2>
-          <p className="text-sm text-neutral-500 mt-1">Il residente aspetta una prima risposta.</p>
+          <p className="text-sm text-neutral-500 mt-1">{t.has_resident ? 'Il residente aspetta una prima risposta. Prendendola in carico gli dici che la segui tu.' : 'Prendila in carico per decidere il prossimo passo.'}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant={d.open ? 'secondary' : 'primary'} disabled={d.isPending} onClick={() => { d.close(); d.run('presa_in_carico', {}) }}>{d.isPending && !d.open ? 'Salvo…' : 'Prendi in carico'}</Button>
-          {button('respinta', 'Non accogliere')}
+          <Button disabled={d.isPending} onClick={() => d.run('presa_in_carico', {})}>{d.isPending ? 'Salvo…' : 'Prendi in carico'}</Button>
+          {call}
         </div>
-        {form(['respinta'])}
         {loose}
       </section>
     )
   }
 
-  // Senza residente nel portale non c'è nessuno che possa scegliere: si registra soltanto.
+  // Senza residente nel portale non c'è nessuno che possa scegliere: si segna soltanto.
   const propose = t.has_resident
-  const plan = (first: boolean) => (common || !propose
-    ? <>{button('appuntamento_fissato', 'Registra una visita', first)}{propose && button('orari_proposti', 'Proponi orari')}</>
-    : <>{button('orari_proposti', 'Proponi orari', first)}{button('appuntamento_fissato', 'Già concordata a voce')}</>)
+  const plan = <>{button('appuntamento_fissato', 'Segna la visita', true)}{propose && button('orari_proposti', 'Fagli scegliere l’orario')}{button(recheck, 'Lo chiama la ditta')}</>
+  const agree = contact?.phone ? `Chiama ${firstName}, mettetevi d’accordo e segna qui il giorno.` : 'Mettetevi d’accordo e segna qui il giorno.'
 
   const VISIT: Record<typeof visit, { title: string; body?: React.ReactNode; actions: React.ReactNode }> = {
-    nessuna: { title: 'Nessuna visita fissata', body: common ? 'Se nessuno deve aprire, basta registrare la visita.' : undefined, actions: plan(true) },
+    nessuna: { title: 'Quando si va a vedere?', body: common ? 'Se nessuno deve aprire, basta segnare il giorno.' : agree, actions: plan },
     proposta: {
       title: 'Aspetti la scelta del residente',
-      body: <><ul className="list-disc pl-5">{(t.visit_slots ?? []).map(s => <li key={slotLabel(s)}>{slotLabel(s)}</li>)}</ul><p className="mt-1">Risponde entro {dayLongIT(t.visit_reply_by)}. Tieni libere queste fasce.</p></>,
-      actions: <>{button('orari_proposti', 'Cambia le fasce')}{button('appuntamento_fissato', 'Concordata a voce')}<Button variant="ghost" disabled={d.isPending} onClick={() => { d.close(); d.run('proposta_ritirata', {}) }}>Ritira la proposta</Button></>,
+      body: <><ul className="list-disc pl-5">{(t.visit_slots ?? []).map(s => <li key={slotLabel(s)}>{slotLabel(s)}</li>)}</ul><p className="mt-1">Risponde entro {dayLongIT(t.visit_reply_by)}. Tieni liberi questi orari.</p></>,
+      actions: <>{button('orari_proposti', 'Cambia gli orari')}{button('appuntamento_fissato', 'Segna la visita')}<Button variant="ghost" disabled={d.isPending} onClick={() => { d.close(); d.run('proposta_ritirata', {}) }}>Ritira la proposta</Button></>,
     },
     proposta_scaduta: {
       title: 'Il residente non ha risposto agli orari',
-      body: 'La proposta è scaduta. Riproponi, oppure chiamalo e registra l’accordo.',
-      actions: <>{plan(true)}<Button variant="ghost" disabled={d.isPending} onClick={() => { d.close(); d.run('proposta_ritirata', {}) }}>Ritira la proposta</Button></>,
+      body: agree,
+      actions: <>{button('appuntamento_fissato', 'Segna la visita', true)}{button('orari_proposti', 'Proponi altri orari')}<Button variant="ghost" disabled={d.isPending} onClick={() => { d.close(); d.run('proposta_ritirata', {}) }}>Ritira la proposta</Button></>,
     },
     alternativa: {
       title: 'Il residente chiede un altro orario',
-      body: <><p className="text-base font-medium text-neutral-900">{t.visit_slots?.[0] ? slotLabel(t.visit_slots[0]) : ''}</p><p>Controlla che il tecnico sia libero prima di confermare.</p></>,
+      body: <><p className="text-base font-medium text-neutral-900">{t.visit_slots?.[0] ? slotLabel(t.visit_slots[0]) : ''}</p><p>Controlla che chi va sia libero, poi conferma.</p></>,
       actions: <><Button variant={d.open ? 'secondary' : 'primary'} disabled={d.isPending} onClick={() => { d.close(); d.run('alternativa_accettata', { slots: t.visit_slots ?? [] }) }}>{d.isPending && !d.open ? 'Salvo…' : 'Conferma questo orario'}</Button>{button('orari_proposti', 'Proponi altri orari')}</>,
     },
-    richiamata: { title: 'Il residente chiede di essere richiamato', body: 'Trovi il suo numero in questa pagina. Dopo la chiamata registra l’accordo.', actions: <>{button('appuntamento_fissato', 'Registra l’accordo', true)}{button('orari_proposti', 'Proponi orari')}</> },
+    richiamata: { title: 'Il residente chiede di essere richiamato', body: agree, actions: <>{button('appuntamento_fissato', 'Segna la visita', true)}{button('orari_proposti', 'Fagli scegliere l’orario')}</> },
     confermata: {
       title: 'Appuntamento confermato',
       body: <><p className="text-base font-medium text-neutral-900 first-letter:uppercase">{dayLongIT(appointment.data)}, arrivo {arrivalLabel(appointment)}</p><p>{t.visit_access ? 'Serve qualcuno in casa.' : 'Non serve nessuno in casa.'}</p></>,
-      actions: <>{t.visit_access && propose ? button('orari_proposti', 'Cambia orario') : button('appuntamento_fissato', 'Cambia orario')}{button('visita_annullata', 'Annulla la visita')}</>,
+      actions: <>{button('appuntamento_fissato', 'Cambia orario')}{button('visita_annullata', 'Annulla la visita')}</>,
     },
     da_verificare: {
       title: 'Com’è andata la visita?',
       body: `Era prevista ${slotLabel(appointment)}.`,
-      actions: <>{button('risolta', 'Risolto', true)}{button('lavoro_parziale', 'Serve altro lavoro')}{button('visita_saltata', 'Visita saltata')}</>,
+      actions: <>{button('risolta', 'Risolto', true)}{button('lavoro_parziale', 'Serve un’altra visita')}{button('visita_saltata', 'Non si è fatta')}</>,
     },
-    da_riprogrammare: { title: 'Visita da riprogrammare', actions: plan(true) },
+    da_riprogrammare: { title: 'Visita da riprogrammare', body: agree, actions: plan },
   }
   const v = VISIT[visit]
-  const visitForms: FormAction[] = ['orari_proposti', 'appuntamento_fissato', 'visita_annullata', 'visita_saltata', 'lavoro_parziale', ...(visit === 'da_verificare' ? ['risolta' as const] : [])]
-  const late = t.next_action_date !== null && t.next_action_date < today
+  const visitForms: FormAction[] = ['orari_proposti', 'appuntamento_fissato', 'visita_annullata', 'visita_saltata', 'lavoro_parziale', recheck, ...(visit === 'da_verificare' ? ['risolta' as const] : [])]
+  // Chiamare serve finché non c'è un giorno fissato.
+  const calling = visit !== 'confermata' && visit !== 'da_verificare' && visit !== 'alternativa'
 
   return (
     <section className={`${CARD} space-y-5`} aria-label="Cosa fare adesso">
@@ -117,53 +139,77 @@ export function TicketDesk({ ticket: t, now, suppliers, reopenedNote }: {
         </div>
       )}
 
-      {t.has_resident && <p className={`${TAG} text-brand-dark`}>Il residente vede questa parte</p>}
-
       <div className="space-y-3">
         <h2 className="text-lg font-semibold text-text-primary">{v.title}</h2>
         {v.body && <div className="text-sm text-neutral-600 space-y-1">{v.body}</div>}
-        <div className="flex flex-wrap gap-2">{v.actions}</div>
+        <div className="flex flex-wrap gap-2">{v.actions}{calling && call}</div>
         {form(visitForms)}
       </div>
 
       <div className="border-t border-border pt-5 space-y-3">
-        <h3 className="text-sm font-medium text-neutral-900">Chi interviene</h3>
+        <h3 className="text-sm font-medium text-neutral-900">Chi va sul posto</h3>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <p className="text-sm text-neutral-600">{t.assignee_name ?? 'Non ancora indicato'}</p>
-          {button('incaricato', t.assignee_name ? 'Cambia' : 'Indica chi interviene')}
+          {button('incaricato', t.assignee_name ? 'Cambia' : 'Indica chi va')}
         </div>
         {form(['incaricato'])}
+        {visit === 'confermata' && t.assignee_name && supplier && <SupplierNotice name={t.assignee_name} {...supplier} />}
       </div>
 
       {t.has_resident && (
         <div className="border-t border-border pt-5 space-y-3">
-          <h3 className="text-sm font-medium text-neutral-900">Aggiornamento al residente</h3>
-          <p className={`text-sm break-words ${late ? 'text-status-overdue' : 'text-neutral-600'}`}>
-            {t.next_action && t.next_action_date
-              ? `${late ? 'In ritardo. ' : ''}Hai promesso una novità entro ${dayLongIT(t.next_action_date)} su: ${t.next_action}`
-              : 'Nessun aggiornamento promesso.'}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {button('aggiornamento', 'Invia una novità')}
-            {button('prossima_azione', t.next_action ? 'Cambia la data promessa' : 'Prometti un aggiornamento')}
-          </div>
-          {form(['aggiornamento', 'prossima_azione'])}
+          {t.next_action && t.next_action_date && (
+            <p className={`text-sm break-words ${t.next_action_date < today ? 'text-status-overdue' : 'text-neutral-600'}`}>
+              {t.next_action_date < today ? 'In ritardo. ' : ''}Avevi promesso una novità entro {dayLongIT(t.next_action_date)} su: {t.next_action}
+            </p>
+          )}
+          {button('aggiornamento', 'Scrivi al residente')}
+          {form(['aggiornamento'])}
         </div>
       )}
 
       {visit !== 'da_verificare' && (
-        <div className="border-t border-border pt-5 space-y-3">
-          <h3 className="text-sm font-medium text-neutral-900">Chiudere la segnalazione</h3>
-          {block ? <p className="text-sm text-neutral-600">{block}</p> : (
-            <>
-              <div className="flex flex-wrap gap-2">{button('risolta', 'Risolto senza visita')}{button('respinta', 'Non accogliere')}</div>
-              {form(['risolta', 'respinta'])}
-            </>
-          )}
-        </div>
+        <details className="group border-t border-border pt-3">
+          <summary className="flex items-center min-h-11 lg:min-h-9 w-fit cursor-pointer rounded text-sm text-neutral-600 underline underline-offset-2 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand-dark/20">Chiudi senza visita</summary>
+          <div className="space-y-3 pt-2">
+            {block ? <p className="text-sm text-neutral-600">{block}</p> : (
+              <>
+                <div className="flex flex-wrap gap-2">{button('risolta', 'Risolto a distanza')}{button('respinta', 'Non serve intervenire')}</div>
+                {form(['risolta', 'respinta'])}
+              </>
+            )}
+          </div>
+        </details>
       )}
       {loose}
     </section>
+  )
+}
+
+/** Avvisare chi va: il testo è pronto, lo manda una persona. CasaZero non sa se è partito. */
+function SupplierNotice({ name, phone, message }: { name: string; phone: string | null; message: string }) {
+  const { showToast } = useToast()
+  const direct = whatsappNumber(phone) !== null
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(message)
+      showToast('success', 'Testo copiato.')
+    } catch (err) {
+      console.error('[segnalazioni] copia non riuscita', err)
+      showToast('error', 'Non si è copiato: selezionalo a mano.')
+    }
+  }
+  return (
+    <div className="rounded-xl border border-border bg-background p-4 space-y-3">
+      <p className="text-sm font-medium text-neutral-900">Avvisa {name}</p>
+      <p className="text-sm text-neutral-900 whitespace-pre-line break-words">{message}</p>
+      <div className="flex flex-wrap gap-2">
+        <a href={whatsappUrl(phone, message)} target="_blank" rel="noreferrer" className={buttonVariants('primary')}>Apri WhatsApp</a>
+        <Button variant="secondary" onClick={copy}>Copia il testo</Button>
+        {phone && <a href={`tel:${phone.replace(/[^\d+]/g, '')}`} className={buttonVariants('secondary')}><Phone className="w-4 h-4 mr-2" strokeWidth={1.6} aria-hidden="true" />Chiama</a>}
+      </div>
+      <p className="text-xs text-neutral-500">{direct ? 'Si apre la chat con il testo già scritto. L’invio lo fai tu.' : 'Non c’è un cellulare salvato: in WhatsApp scegli tu il contatto. L’invio lo fai tu.'}</p>
+    </div>
   )
 }
 

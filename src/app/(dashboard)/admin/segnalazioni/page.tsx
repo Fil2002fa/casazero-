@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { FolderKanban, Phone } from 'lucide-react'
+import { FolderKanban, Plus } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { requireRole } from '@/lib/auth'
 import { cn } from '@/lib/cn'
@@ -76,7 +76,7 @@ export default async function SegnalazioniDashboardPage({ searchParams }: { sear
         description={isBuilder ? 'Chi sta aspettando una risposta da te.' : 'I problemi segnalati nelle parti comuni delle tue residenze.'}
         actions={
           <Link href="/admin/segnalazioni/nuova" className={buttonVariants('primary')}>
-            <Phone className="w-4 h-4 mr-2" strokeWidth={1.6} aria-hidden="true" /> Registra una richiesta
+            <Plus className="w-4 h-4 mr-2" strokeWidth={1.6} aria-hidden="true" /> Nuova segnalazione
           </Link>
         }
       />

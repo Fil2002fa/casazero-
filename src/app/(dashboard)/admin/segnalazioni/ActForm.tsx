@@ -21,16 +21,16 @@ type Form = {
 export type FormAction = Exclude<StaffAction, 'presa_in_carico' | 'promemoria_completato' | 'promemoria_annullato' | 'alternativa_accettata' | 'proposta_ritirata'>
 
 const FORMS: Record<FormAction, Form> = {
-  orari_proposti: { title: 'Proponi uno o due orari', submit: 'Invia al residente', slots: 2, text: { label: 'Nota per il residente (facoltativa)', placeholder: 'Per esempio: serve accesso al bagno', rows: 'many', max: 1000 }, help: 'Proponi solo orari che il tecnico può tenere liberi: se il residente ne sceglie uno, l’appuntamento è confermato.' },
-  appuntamento_fissato: { title: 'Registra una visita già concordata', submit: 'Registra la visita', slots: 1, text: { label: 'Nota per il residente (facoltativa)', placeholder: 'Per esempio: d’accordo al telefono, serve accesso al bagno', rows: 'many', max: 1000 }, help: 'Il residente riceve il riepilogo.' },
+  orari_proposti: { title: 'Tra quali orari può scegliere?', submit: 'Invia al residente', slots: 2, text: { label: 'Nota per il residente (facoltativa)', placeholder: 'Per esempio: serve accesso al bagno', rows: 'many', max: 1000 }, help: 'Proponi solo orari che il tecnico può tenere liberi: se il residente ne sceglie uno, l’appuntamento è confermato.' },
+  appuntamento_fissato: { title: 'Che giorno avete deciso?', submit: 'Salva la visita', slots: 1, text: { label: 'Nota per il residente (facoltativa)', placeholder: 'Per esempio: d’accordo al telefono, serve accesso al bagno', rows: 'many', max: 1000 }, help: 'Il residente riceve il riepilogo.' },
   visita_annullata: { title: 'Perché la visita non si fa più', submit: 'Annulla la visita', text: { label: 'Motivo', placeholder: 'Il residente lo leggerà', rows: 'many', max: 1000 } },
   visita_saltata: { title: 'Perché la visita è saltata', submit: 'Salva e riprogramma', text: { label: 'Motivo', placeholder: 'Per esempio: tecnico non disponibile, oppure nessuno in casa', rows: 'many', max: 1000 }, help: 'Il residente lo legge. La segnalazione resta aperta.' },
-  lavoro_parziale: { title: 'Cosa è stato fatto e cosa manca', submit: 'Salva, resta aperta', text: { label: 'In breve', placeholder: 'Per esempio: controllato lo scarico, va ordinato un ricambio', rows: 'many', max: 1000 }, help: 'Il residente lo legge. Poi decidi il prossimo passo.' },
+  lavoro_parziale: { title: 'Cosa è stato fatto e cosa manca', submit: 'Salva, resta aperta', text: { label: 'In breve', placeholder: 'Per esempio: controllato lo scarico, va ordinato un ricambio', rows: 'many', max: 1000 }, help: 'Il residente lo legge. La segnalazione resta aperta: se aspetti un pezzo, metti un promemoria.' },
   risolta: { title: 'Cosa è stato fatto', submit: 'Risolto, chiedi conferma', text: { label: 'In breve', placeholder: 'Per esempio: sostituita la guarnizione dello scarico', rows: 'many', max: 1000 }, help: 'Il residente riceve la domanda “Il problema è risolto?”. Se risponde no, la segnalazione torna in Da fare.' },
   prossima_azione: { title: 'Prometti un aggiornamento', submit: 'Comunica', date: 'Entro il', text: { label: 'Su cosa lo aggiorni', placeholder: 'Per esempio: l’arrivo del ricambio', rows: 'one', max: 120 }, help: 'Il residente legge argomento e data. Non è un appuntamento.' },
-  aggiornamento: { title: 'Scrivi la novità', submit: 'Invia', text: { label: 'Aggiornamento', placeholder: 'Per esempio: il ricambio è arrivato, ora fissiamo la visita', rows: 'many', max: 1000 }, help: 'Il residente lo riceve per email e lo trova nel portale.' },
-  incaricato: { title: 'Chi interviene', submit: 'Salva', text: { label: 'Nome', placeholder: 'Ditta o persona', rows: 'one', max: 80 }, help: 'Il residente vede questo nome.' },
-  respinta: { title: 'Perché non la accogli', submit: 'Non accogliere', text: { label: 'Motivo', placeholder: 'Spiega in modo chiaro, il residente lo leggerà', rows: 'many', max: 1000 }, help: 'La segnalazione si chiude. Il motivo resta tra gli aggiornamenti.' },
+  aggiornamento: { title: 'Scrivi al residente', submit: 'Invia', text: { label: 'Messaggio', placeholder: 'Per esempio: il ricambio è arrivato, ora fissiamo la visita', rows: 'many', max: 1000 }, help: 'Lo riceve per email e lo trova nella segnalazione, dove può rispondere.' },
+  incaricato: { title: 'Chi va sul posto?', submit: 'Salva', text: { label: 'Nome', placeholder: 'Ditta o persona', rows: 'one', max: 80 }, help: 'Il residente vede questo nome.' },
+  respinta: { title: 'Cosa vi siete detti?', submit: 'Chiudi la segnalazione', text: { label: 'In breve', placeholder: 'Per esempio: sentiti al telefono, ci pensa la ditta che ha montato la tenda', rows: 'many', max: 1000 }, help: 'Prima parlane a voce. Il residente legge questa riga e la segnalazione si chiude.' },
   promemoria_impostato: { title: 'Promemoria per te', submit: 'Salva', date: 'Quando', text: { label: 'Cosa devi fare', placeholder: 'Per esempio: chiamare il magazzino', rows: 'one', max: 120 }, help: 'Il residente non lo vede.' },
   promemoria_modificato: { title: 'Modifica il promemoria', submit: 'Salva', date: 'Quando', text: { label: 'Cosa devi fare', placeholder: 'Per esempio: chiamare il magazzino', rows: 'one', max: 120 }, help: 'Il residente non lo vede.' },
 }
@@ -72,7 +72,7 @@ const addDays = (iso: string, n: number) => {
 export function ActForm({ action, today, initial, suppliers = [], accessDefault = true, warning, error, isPending, onSubmit, onCancel }: {
   action: FormAction
   today: string
-  initial?: { text?: string; date?: string }
+  initial?: { text?: string; date?: string; slots?: Slot[] }
   suppliers?: string[]
   accessDefault?: boolean
   /** Conseguenza da leggere prima di confermare. */
@@ -86,7 +86,7 @@ export function ActForm({ action, today, initial, suppliers = [], accessDefault 
   const fid = useId()
   const [text, setText] = useState(initial?.text ?? '')
   const [date, setDate] = useState(initial?.date ?? '')
-  const [slots, setSlots] = useState<Slot[]>([EMPTY])
+  const [slots, setSlots] = useState<Slot[]>(initial?.slots?.length ? initial.slots : [EMPTY])
   const [replyBy, setReplyBy] = useState('')
   const [access, setAccess] = useState(accessDefault)
   const proposing = action === 'orari_proposti'
@@ -106,7 +106,7 @@ export function ActForm({ action, today, initial, suppliers = [], accessDefault 
 
       {f.slots && slots.map((s, i) => (
         <fieldset key={i} className="min-w-0">
-          <legend className="text-[13px] font-medium text-neutral-700 mb-2">{proposing ? `Fascia ${i + 1}` : 'Quando arriva il tecnico'}</legend>
+          <legend className="text-[13px] font-medium text-neutral-700 mb-2">{proposing ? (i === 0 ? 'Primo orario' : 'Secondo orario') : 'Quando arriva'}</legend>
           <div className="grid grid-cols-2 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)] gap-3 max-w-xl">
             <div className="col-span-2 sm:col-span-1"><Label htmlFor={`${fid}-d${i}`}>Giorno</Label><Input id={`${fid}-d${i}`} type="date" min={minSlot} value={s.data} onChange={e => setSlot(i, { data: e.target.value })} /></div>
             <div><Label htmlFor={`${fid}-a${i}`}>Dalle</Label><Input id={`${fid}-a${i}`} type="time" step={300} value={s.dalle} onChange={e => setSlot(i, { dalle: e.target.value })} /></div>
@@ -116,8 +116,8 @@ export function ActForm({ action, today, initial, suppliers = [], accessDefault 
       ))}
       {f.slots === 2 && (
         slots.length === 1
-          ? <Button type="button" variant="ghost" onClick={() => setSlots([...slots, EMPTY])}>Aggiungi una seconda fascia</Button>
-          : <Button type="button" variant="ghost" onClick={() => setSlots(slots.slice(0, 1))}>Togli la seconda fascia</Button>
+          ? <Button type="button" variant="ghost" onClick={() => setSlots([...slots, EMPTY])}>Aggiungi un secondo orario</Button>
+          : <Button type="button" variant="ghost" onClick={() => setSlots(slots.slice(0, 1))}>Togli il secondo orario</Button>
       )}
       {proposing && (
         <div className="max-w-52">
@@ -132,13 +132,19 @@ export function ActForm({ action, today, initial, suppliers = [], accessDefault 
         </label>
       )}
 
+      {action === 'incaricato' && suppliers.length > 0 && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Fornitori di questa residenza">
+          {suppliers.map(s => (
+            <Button key={s} type="button" variant="secondary" aria-pressed={text === s} onClick={() => setText(s)} className={text === s ? 'border-brand-dark text-brand-dark' : undefined}>{s}</Button>
+          ))}
+        </div>
+      )}
       {f.text && (
         <div>
           <Label htmlFor={`${fid}-t`}>{f.text.label}</Label>
           {f.text.rows === 'one'
-            ? <Input id={`${fid}-t`} value={text} onChange={e => setText(e.target.value)} placeholder={f.text.placeholder} maxLength={f.text.max} list={action === 'incaricato' && suppliers.length > 0 ? `${fid}-s` : undefined} autoFocus />
+            ? <Input id={`${fid}-t`} value={text} onChange={e => setText(e.target.value)} placeholder={f.text.placeholder} maxLength={f.text.max} autoFocus />
             : <Textarea id={`${fid}-t`} value={text} onChange={e => setText(e.target.value)} placeholder={f.text.placeholder} maxLength={f.text.max} autoFocus={!f.slots} />}
-          {action === 'incaricato' && suppliers.length > 0 && <datalist id={`${fid}-s`}>{suppliers.map(s => <option key={s} value={s} />)}</datalist>}
         </div>
       )}
       {f.date && (

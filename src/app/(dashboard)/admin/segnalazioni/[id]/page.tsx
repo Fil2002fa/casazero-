@@ -15,7 +15,9 @@ import {
   HANDLER_LABELS, TICKET_SELECT, awaitsConfirmation, canHandle, formatInstantIT, isOpenTicket, staffView, ticketEventView,
   ticketStatusView, ticketTitle, type TicketReminder, type TicketRow,
 } from '@/lib/tickets'
-import { nowIT } from '@/lib/ticket-visits'
+import { nowIT, slotLabel } from '@/lib/ticket-visits'
+import { supplierMessage } from '@/lib/supplier-message'
+import { buttonVariants } from '@/components/ui/Button'
 import { QueueBadge } from '../QueueBadge'
 import { ReminderBox, TicketDesk } from './TicketDesk'
 import { GroupBox, HandOver, SistemaPicker, type Linkable } from './TicketTools'
@@ -58,7 +60,7 @@ export default async function SegnalazioneDashboardPage({ params }: { params: Pr
 
   const [unitResult, residenceResult, siblingsResult, groupsResult, installsResult, adminResult, reminderResult] = await Promise.all([
     t.unit_id ? supabase.from('units').select('label, delivery_date').eq('id', t.unit_id).maybeSingle() : null,
-    supabase.from('residences').select('name').eq('id', t.residence_id).maybeSingle(),
+    supabase.from('residences').select('name, address').eq('id', t.residence_id).maybeSingle(),
     common ? supabase.from('tickets').select(TICKET_SELECT).eq('residence_id', t.residence_id).eq('scope', 'parti_comuni').neq('id', t.id) : null,
     common ? supabase.from('ticket_groups').select('id, title').eq('residence_id', t.residence_id) : null,
     // Fornitori: dato interno dell'impresa, mai letto per l'amministratore.
@@ -105,6 +107,16 @@ export default async function SegnalazioneDashboardPage({ params }: { params: Pr
   const last = (type: string) => events.findLast(e => e.event_type === type)?.payload.testo ?? null
   const extra = events.filter(e => e.event_type === 'dettagli_aggiunti')
   const names = [...new Set((systemSuppliers.length > 0 ? systemSuppliers : installs.map(i => i.supplier)).map(s => s.name))]
+  // Testo per chi va sul posto: solo con una visita fissata e un nome.
+  const assignee = installs.map(i => i.supplier).find(s => s.name === t.assignee_name)
+  const supplier = t.assignee_name && t.visit_state === 'confermata' && t.appointment_date ? {
+    phone: assignee?.phone ?? null,
+    message: supplierMessage({
+      when: slotLabel({ data: t.appointment_date, dalle: t.appointment_time ?? '', alle: t.appointment_end ?? '' }),
+      where: [residenceResult.data?.address as string | null, residenceName, common ? ticketTitle(t) : `${unitLabel}, ${ticketTitle(t)}`].filter(Boolean).join(', '),
+      resident: common || !t.visit_access ? null : contact?.name ?? null, problem: t.description, sender: profile.full_name ?? null,
+    }),
+  } : null
   const openGroups = allGroups.filter(g => siblings.some(s => s.group_id === g.id && isOpenTicket(s.status)))
 
   return (
@@ -120,16 +132,16 @@ export default async function SegnalazioneDashboardPage({ params }: { params: Pr
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem] items-start">
         <div className="space-y-6 min-w-0">
           {mine && open ? (
-            <TicketDesk ticket={t} now={now} suppliers={names} reopenedNote={t.reopened ? { why: last('riaperta'), before: last('risolta') } : null} />
+            <TicketDesk ticket={t} now={now} suppliers={names} contact={contact} supplier={supplier} hasReminder={reminder !== null} reopenedNote={t.reopened ? { why: last('riaperta'), before: last('risolta') } : null} />
           ) : (
             <section className="bg-surface rounded-xl border border-border p-4 lg:p-6">
               <h2 className={`text-lg font-semibold break-words ${view.queue === 'in_ritardo' ? 'text-status-overdue' : 'text-text-primary'}`}>
                 {open
                   ? view.text ?? 'Nessuno l’ha ancora presa in carico'
-                  : awaitsConfirmation(t) ? 'Aspetti la risposta del residente' : t.confirmed_at ? 'Il residente ha confermato: è tutto a posto' : t.status === 'risolta' ? 'Risolta' : 'Non accolta'}
+                  : awaitsConfirmation(t) ? 'Aspetti la risposta del residente' : t.confirmed_at ? 'Il residente ha confermato: è tutto a posto' : t.status === 'risolta' ? 'Risolta' : 'Chiusa senza intervento'}
               </h2>
               {!open && t.reply && <p className="text-sm text-neutral-600 mt-2 whitespace-pre-line break-words">{t.reply}</p>}
-              <p className="text-sm text-neutral-500 mt-2">La segue: {HANDLER_LABELS[t.handler].toLowerCase()}{t.assignee_name ? ` · Interviene: ${t.assignee_name}` : ''}</p>
+              <p className="text-sm text-neutral-500 mt-2">La segue: {HANDLER_LABELS[t.handler].toLowerCase()}{t.assignee_name ? ` · Va sul posto: ${t.assignee_name}` : ''}</p>
               {!mine && (
                 <p className="flex items-start gap-2 text-sm text-neutral-600 mt-4">
                   <Eye className="w-4 h-4 mt-0.5 flex-shrink-0" strokeWidth={1.6} aria-hidden="true" />
@@ -179,7 +191,6 @@ export default async function SegnalazioneDashboardPage({ params }: { params: Pr
         </div>
 
         <aside className="space-y-6 min-w-0">
-          {mine && t.status === 'in_lavorazione' && <ReminderBox ticket={t} now={now} reminder={reminder} />}
           {mine && t.source !== 'rapporto' && (
             <Card title="Residente">
               {contact ? (
@@ -190,14 +201,14 @@ export default async function SegnalazioneDashboardPage({ params }: { params: Pr
                 </div>
               ) : <p className="text-sm text-neutral-500">Questa unità non ha un residente nel portale: gli aggiornamenti non arrivano a nessuno, avvisalo tu.</p>}
               {isBuilder && (
-                <Link href={`/admin/residences/${t.residence_id}/units/${t.unit_id}`} className="inline-flex items-center min-h-11 lg:min-h-0 mt-2 text-sm text-brand-dark underline underline-offset-2">Apri la scheda di {unitLabel}</Link>
+                <Link href={`/admin/residences/${t.residence_id}/units/${t.unit_id}`} className={buttonVariants('secondary', 'default', 'mt-3')}>Apri la scheda di {unitLabel}</Link>
               )}
               {isBuilder && unitResult?.data?.delivery_date && <p className="text-xs text-neutral-500 mt-2">Consegnata il {formatDateIT(unitResult?.data.delivery_date as string)}</p>}
             </Card>
           )}
 
           {isBuilder && mine && (
-            <Card title="Impianto e fornitore">
+            <Card title="A quale impianto riguarda?">
               <SistemaPicker id={t.id} sistema={t.sistema} />
               {t.sistema && (systemSuppliers.length > 0 ? (
                 <ul className="mt-4 space-y-3">
@@ -212,6 +223,8 @@ export default async function SegnalazioneDashboardPage({ params }: { params: Pr
               ) : <p className="mt-3 text-sm text-neutral-500">Nessun fornitore collegato a questo impianto. <Link href={`/admin/residences/${t.residence_id}/fornitori`} className="text-brand-dark underline underline-offset-2">Aggiungilo</Link></p>)}
             </Card>
           )}
+
+          {mine && t.status === 'in_lavorazione' && <ReminderBox ticket={t} now={now} reminder={reminder} />}
 
           {mine && common && (open || group) && (
             <Card title="Stesso problema, più segnalazioni">

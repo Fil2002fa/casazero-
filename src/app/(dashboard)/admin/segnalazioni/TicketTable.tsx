@@ -29,7 +29,7 @@ export function TicketTable({ rows }: { rows: TicketTableRow[] }) {
         <TableHead>Problema</TableHead>
         <TableHead>Dove</TableHead>
         <TableHead>Stato</TableHead>
-        <TableHead>Chi interviene</TableHead>
+        <TableHead>Chi va sul posto</TableHead>
         <TableHead>Cosa succede</TableHead>
       </TableHeader>
       <TableBody>
@@ -41,7 +41,7 @@ export function TicketTable({ rows }: { rows: TicketTableRow[] }) {
             </TableCell>
             <TableCell label="Dove">{r.where}</TableCell>
             <TableCell label="Stato"><QueueBadge queue={r.queue} closedLabel={r.closedLabel} /></TableCell>
-            <TableCell label="Chi interviene">{r.who}</TableCell>
+            <TableCell label="Chi va sul posto">{r.who}</TableCell>
             <TableCell label="Cosa succede" className={cn(r.nextLate && 'text-status-overdue')}>{r.next ?? '—'}</TableCell>
           </TableRow>
         ))}

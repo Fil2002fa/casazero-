@@ -30,14 +30,14 @@ export function DetailsForm({ id }: { id: string }) {
   if (!open) {
     return (
       <>
-        <button type="button" className={styles.secondary} onClick={() => { setOpen(true); setSent(false) }}>Aggiungi dettagli</button>
-        {sent && <p className={styles.note} role="status">Dettagli inviati.</p>}
+        <button type="button" className={styles.secondary} onClick={() => { setOpen(true); setSent(false) }}>Rispondi o aggiungi dettagli</button>
+        {sent && <p className={styles.note} role="status">Inviato.</p>}
       </>
     )
   }
   return (
     <form onSubmit={send}>
-      <label className={styles.label} htmlFor="dettagli">Cosa vuoi aggiungere</label>
+      <label className={styles.label} htmlFor="dettagli">Cosa vuoi scrivere</label>
       <textarea id="dettagli" autoFocus className={styles.text} style={{ minHeight: 88, marginBottom: 12 }} maxLength={TICKET_MAX_TEXT} value={text} onChange={e => setText(e.target.value)} />
       {error && <p className={styles.error} role="alert">{error}</p>}
       <div className={styles.askRow}>

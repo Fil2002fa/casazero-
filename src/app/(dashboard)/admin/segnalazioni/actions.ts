@@ -90,7 +90,7 @@ function residentNotice(action: StaffAction, data: Record<string, unknown>, befo
     case 'visita_saltata': return { heading: 'Visita da riprogrammare', body: `La visita non è andata a buon fine: ${text}\nTi proponiamo un nuovo orario.` }
     case 'lavoro_parziale': return { heading: 'Serve un altro intervento', body: `${text}\nLa segnalazione resta aperta. Ti scriviamo per il prossimo passo.` }
     case 'risolta': return { heading: 'Il problema è risolto?', body: `Cosa è stato fatto: ${text}\nApri il portale e conferma, oppure dicci che il problema c’è ancora.` }
-    case 'respinta': return { heading: 'Segnalazione non accolta', body: text }
+    case 'respinta': return { heading: 'Segnalazione chiusa', body: text }
     case 'promemoria_impostato':
     case 'promemoria_modificato':
     case 'promemoria_completato':
