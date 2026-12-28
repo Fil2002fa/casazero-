@@ -124,7 +124,7 @@ export default async function FascicoloPage() {
       <div className={maintenanceStyles.view}>
         <header>
           <p className={maintenanceStyles.eyebrow}>La memoria della tua casa</p>
-          <h1 className={maintenanceStyles.pageTitle}>Fascicolo<span>.</span></h1>
+          <h1 className={maintenanceStyles.pageTitle}>Fascicolo</h1>
           <p className={maintenanceStyles.lead}>Tutti gli interventi registrati nel tempo, per il tuo appartamento e per le parti comuni.</p>
         </header>
         <section className={styles.register} aria-label="Riepilogo del registro">
@@ -152,7 +152,7 @@ function FascicoloMessage({ text }: { text: string }) {
       <div className={maintenanceStyles.view}>
       <header>
         <p className={maintenanceStyles.eyebrow}>La memoria della tua casa</p>
-        <h1 className={maintenanceStyles.pageTitle}>Fascicolo<span>.</span></h1>
+        <h1 className={maintenanceStyles.pageTitle}>Fascicolo</h1>
       </header>
       <p className={styles.empty} role="status">{text}</p>
       </div>

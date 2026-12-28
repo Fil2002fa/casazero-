@@ -9,7 +9,7 @@ export default async function CercaPage() {
   await requireProfile()
   return (
     <div className={`${home.home} pb-safe`}>
-      <h1 className={home.pageTitle}>Cerca nella tua casa<span>.</span></h1>
+      <h1 className={home.pageTitle}>Cerca nella tua casa</h1>
       <p className={home.lead}>Scrivi una domanda o una parola. Ti porto alla pagina giusta di manuali, garanzie e piano di manutenzione.</p>
       {/* Il pulsante della risposta AI esiste solo se il servizio è configurato. */}
       <SearchHouse answersEnabled={Boolean(process.env.ANTHROPIC_API_KEY?.trim())} />

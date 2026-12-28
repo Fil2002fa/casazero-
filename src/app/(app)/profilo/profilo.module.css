@@ -2,7 +2,7 @@
   --petrol: var(--color-brand-dark);
   color: var(--color-text-primary);
   background: var(--color-background);
-  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-sans);
   font-size: 14px;
   min-height: calc(100svh - 80px);
   overflow-wrap: anywhere;
@@ -12,11 +12,11 @@
 .page > header { --petrol: var(--color-brand-dark); }
 .view { padding: 24px 20px 48px; }
 .eyebrow { color: var(--color-brand-medium); font-size: 11px; font-weight: 500; margin: 0 0 8px; }
-.title { font-family: var(--font-source-serif), ui-serif, Georgia, serif; font-size: 40px; font-weight: 600; line-height: 1.08; letter-spacing: -.045em; color: var(--color-brand-dark); margin: 0 0 12px; }
+.title { font-family: var(--font-serif); font-size: 40px; font-weight: 600; line-height: 1.08; letter-spacing: -.045em; color: var(--color-brand-dark); margin: 0 0 12px; }
 .lead { font-size: 13px; color: var(--color-text-secondary); line-height: 1.6; margin: 0 0 24px; }
 .section { margin-top: 24px; }
 .intro + .section { margin-top: 0; }
-.sectionTitle { font-family: var(--font-source-serif), ui-serif, Georgia, serif; font-size: 25px; font-weight: 600; letter-spacing: -.027em; line-height: 1.2; color: var(--color-brand-dark); margin: 0 0 12px; }
+.sectionTitle { font-family: var(--font-serif); font-size: 25px; font-weight: 600; letter-spacing: -.027em; line-height: 1.2; color: var(--color-brand-dark); margin: 0 0 12px; }
 .sectionHeader { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .caption { font-size: 11px; color: var(--color-text-secondary); flex-shrink: 0; }
 .surface { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 12px; overflow: hidden; }
@@ -91,6 +91,6 @@
   .switchTrack, .switchTrack::after { transition: none; }
 }
 
-.contactLink { display: flex; align-items: center; gap: 9px; min-height: 44px; font-size: 15px; font-weight: 600; color: #0b5149; overflow-wrap: anywhere; }
+.contactLink { display: flex; align-items: center; gap: 9px; min-height: 44px; font-size: 15px; font-weight: 600; color: #04342c; overflow-wrap: anywhere; }
 .contactLink:focus-visible { outline: 3px solid #a3c9b9; outline-offset: 2px; border-radius: 8px; }
 .homeCard .contactLink + .hint { margin-top: 6px; }

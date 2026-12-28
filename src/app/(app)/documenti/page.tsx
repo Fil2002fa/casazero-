@@ -68,7 +68,7 @@ export default async function DocumentiPage() {
     return (
       <div className={`${home.home} pb-safe`}>
         <div className={home.eyebrow}>La tua casa</div>
-        <h1 className={home.pageTitle}>Documenti<span>.</span></h1>
+        <h1 className={home.pageTitle}>Documenti</h1>
         <div className={home.empty}>
           <strong>Documenti non disponibili</strong>
           Non è stato possibile caricarli. Riprova tra poco.

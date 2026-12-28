@@ -1,11 +1,11 @@
 /* Segnalazioni del residente. Colori e caratteri della home (home.module.css):
    ogni pagina sta dentro .home, che definisce le variabili. */
-.primary, .secondary { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; border-radius: 13px; padding: 12px 18px; font-weight: 650; font-size: 15px; text-align: center; }
+.primary, .secondary { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; border-radius: 13px; padding: 12px 18px; font-weight: 600; font-size: 15px; text-align: center; }
 .primary { background: var(--petrol); color: #fff; border: 1px solid var(--petrol); }
 .secondary { background: #fff; color: var(--petrol); border: 1px solid #cfdcd3; }
 .primary:disabled { background: #e0e9e3; border-color: #e0e9e3; color: #566a61; }
 .secondary:disabled { opacity: .55; }
-.back { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: -10px 0 0 -4px; color: var(--petrol); font-weight: 650; font-size: 14px; }
+.back { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: -10px 0 0 -4px; color: var(--petrol); font-weight: 600; font-size: 14px; }
 .head { margin: 0 0 16px; font-size: 14px; line-height: 1.5; color: #4b6058; }
 
 h1.long { font-size: 28px; line-height: 1.15; letter-spacing: -.03em; margin-bottom: 6px; }
@@ -19,17 +19,17 @@ h1.long { font-size: 28px; line-height: 1.15; letter-spacing: -.03em; margin-bot
 .panel { background: #fff; border: 1px solid #e0e7e0; border-radius: 18px; padding: 16px 18px 6px; }
 .panel + .panel { margin-top: 14px; }
 .side .panel + .panel { margin-top: 0; }
-.panel h2 { margin: 0 0 10px; font-size: 16px; font-weight: 650; }
+.panel h2 { margin: 0 0 10px; font-size: 16px; font-weight: 600; }
 .panelLead { margin: -4px 0 12px; font-size: 14px; line-height: 1.5; color: #4b6058; }
 .ticketRow { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 11px 0; border-top: 1px solid #edf0eb; }
 .ticketRow svg { flex-shrink: 0; color: #4b6058; }
 .ticketText { flex: 1; min-width: 0; display: grid; gap: 1px; font-size: 14px; line-height: 1.45; color: #4b6058; }
-.ticketText strong { font-size: 15px; font-weight: 650; color: var(--ink); }
-.ticketAsk { font-weight: 650; color: var(--petrol); }
+.ticketText strong { font-size: 15px; font-weight: 600; color: var(--ink); }
+.ticketAsk { font-weight: 600; color: var(--petrol); }
 
 /* Moduli */
 .field { border: 0; padding: 0; margin: 0 0 22px; min-width: 0; }
-.label { display: block; font-weight: 650; font-size: 15px; color: #1e413b; margin: 0 0 9px; padding: 0; }
+.label { display: block; font-weight: 600; font-size: 15px; color: #1e413b; margin: 0 0 9px; padding: 0; }
 .hint { font-weight: 400; font-size: 14px; color: #4b6058; }
 .detail { margin-top: 16px; max-width: 420px; }
 .choices { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -51,7 +51,7 @@ h1.long { font-size: 28px; line-height: 1.15; letter-spacing: -.03em; margin-bot
 .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .remove { position: absolute; top: 0; right: 0; width: 44px; height: 44px; display: grid; place-items: center; color: #fff; }
 .remove span { width: 26px; height: 26px; border-radius: 50%; background: #10261fcc; display: grid; place-items: center; }
-.addPhoto { border: 1.5px dashed #a9c0b1; color: var(--petrol); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 13px; font-weight: 650; background: #fff; text-align: center; }
+.addPhoto { border: 1.5px dashed #a9c0b1; color: var(--petrol); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 13px; font-weight: 600; background: #fff; text-align: center; }
 .addPhoto input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
 .addPhoto:focus-within { outline: 3px solid #a3c9b9; outline-offset: 2px; }
 
@@ -59,18 +59,18 @@ h1.long { font-size: 28px; line-height: 1.15; letter-spacing: -.03em; margin-bot
 .step { border-radius: 18px; background: var(--petrol); color: #fff; padding: 18px; }
 .step p { margin: 0; }
 .step .stepLabel { font-size: 14px; color: #cce1d9; margin-bottom: 4px; }
-.stepTitle { font-size: 19px; font-weight: 650; line-height: 1.35; }
+.stepTitle { font-size: 19px; font-weight: 600; line-height: 1.35; }
 .stepTime { font-size: 17px; font-weight: 600; }
 .step .stepWho { font-size: 14px; line-height: 1.5; color: #e0efe8; margin-top: 7px; }
-.onDark { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 46px; margin-top: 14px; border-radius: 13px; border: 1px solid #ffffff80; color: #fff; font-weight: 650; font-size: 15px; }
+.onDark { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 46px; margin-top: 14px; border-radius: 13px; border: 1px solid #ffffff80; color: #fff; font-weight: 600; font-size: 15px; }
 .onDark:focus-visible { outline: 3px solid #cfe6db; outline-offset: 2px; }
 .inCard { margin-top: 14px; padding: 14px; border-radius: 13px; background: #fff; color: var(--ink); display: grid; gap: 10px; }
 
 /* Quello che tocca a chi abita */
 .ask { border-radius: 18px; background: #fff; border: 1.5px solid var(--petrol); padding: 18px; }
 .ask > p { margin: 0 0 14px; font-size: 14px; line-height: 1.5; color: #4b6058; white-space: pre-line; }
-.ask .askLabel { margin: 0 0 4px; font-weight: 650; color: var(--petrol); }
-.ask h2 { margin: 0 0 6px; font-size: 19px; font-weight: 650; line-height: 1.35; color: var(--ink); }
+.ask .askLabel { margin: 0 0 4px; font-weight: 600; color: var(--petrol); }
+.ask h2 { margin: 0 0 6px; font-size: 19px; font-weight: 600; line-height: 1.35; color: var(--ink); }
 .ask .question { margin-bottom: 12px; white-space: pre-line; }
 .askRow { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 14px; }
 .askRow > * { flex: 1 1 140px; width: auto; }
@@ -82,22 +82,22 @@ h1.long { font-size: 28px; line-height: 1.15; letter-spacing: -.03em; margin-bot
 .slot:focus-within { outline: 3px solid #a3c9b9; outline-offset: 2px; }
 .slot input { width: 20px; height: 20px; flex: 0 0 20px; margin: 0; accent-color: var(--petrol); }
 .slot span { font-size: 15px; color: #3b544c; }
-.slot strong { display: block; font-size: 15px; font-weight: 650; color: var(--ink); }
+.slot strong { display: block; font-size: 15px; font-weight: 600; color: var(--ink); }
 
 .box, .pending { border: 1px solid #e0e7e0; border-radius: 18px; background: #fff; padding: 17px 18px; min-width: 0; }
 .pending { background: var(--amber-bg); border-color: #f0dbb4; }
 .box > p, .pending > p { margin: 0; font-size: 15px; line-height: 1.55; white-space: pre-line; }
 .box > .note { margin-top: 12px; font-size: 14px; }
-.boxTitle { display: block; font-size: 16px; font-weight: 650; color: var(--ink); margin: 0 0 6px !important; }
-.formTitle { margin: 0 0 16px; font-size: 17px; font-weight: 650; }
+.boxTitle { display: block; font-size: 16px; font-weight: 600; color: var(--ink); margin: 0 0 6px !important; }
+.formTitle { margin: 0 0 16px; font-size: 17px; font-weight: 600; }
 .box > .sent { margin: 0 0 14px; padding: 11px 14px; border-radius: 12px; background: var(--green-bg); color: #1e4f3f; font-size: 14px; }
-.late { color: #8f3a30; font-weight: 650; }
+.late { color: #8f3a30; font-weight: 600; }
 
 .timeline { list-style: none; margin: 4px 0 0; padding: 0; }
 .timeline li { padding: 12px 0; border-top: 1px solid #edf0eb; }
 .timeline li:first-child { border-top: 0; }
 .timeline li:last-child { padding-bottom: 0; }
-.tlTitle { font-weight: 650; font-size: 15px; }
+.tlTitle { font-weight: 600; font-size: 15px; }
 .tlDetail { font-size: 14px; line-height: 1.5; color: #3b544c; white-space: pre-line; margin-top: 2px; }
 .tlDetail::first-letter { text-transform: uppercase; }
 .tlTime { font-size: 13px; color: #4b6058; margin-top: 3px; }

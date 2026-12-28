@@ -62,7 +62,7 @@ export default async function ManutenzioniPage() {
       <div className={styles.listPage}>
         <MaintenanceHeader residenceName="Residenza non disponibile" unitLabel="" />
         <div className={styles.view}>
-          <h1 className={styles.pageTitle}>Manutenzioni<span>.</span></h1>
+          <h1 className={styles.pageTitle}>Manutenzioni</h1>
           <p role="alert" className={styles.lead}>Non è stato possibile caricare il piano. Riprova ricaricando la pagina.</p>
         </div>
       </div>
@@ -74,7 +74,7 @@ export default async function ManutenzioniPage() {
       <div className={styles.listPage}>
         <MaintenanceHeader residenceName="Nessuna unità associata" unitLabel="" />
         <div className={styles.view}>
-          <h1 className={styles.pageTitle}>Manutenzioni<span>.</span></h1>
+          <h1 className={styles.pageTitle}>Manutenzioni</h1>
           <p className={styles.lead}>
             Non sei ancora associato a nessuna unità. Contatta il costruttore.
           </p>
@@ -125,7 +125,7 @@ export default async function ManutenzioniPage() {
       <div className={styles.view}>
         <header>
           <p className={styles.eyebrow}>Il tuo piano casa</p>
-          <h1 className={styles.pageTitle}>Manutenzioni<span>.</span></h1>
+          <h1 className={styles.pageTitle}>Manutenzioni</h1>
           <p className={styles.lead}>Le cose da fare, quelle in arrivo e gli interventi del condominio. Tutto in un posto.</p>
         </header>
 

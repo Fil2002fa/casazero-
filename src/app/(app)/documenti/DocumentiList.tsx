@@ -94,7 +94,7 @@ export function DocumentiList({
     <div className={`${home.home} pb-safe`}>
       <div>
         <div className={home.eyebrow}>La tua casa</div>
-        <h1 className={home.pageTitle}>Documenti<span>.</span></h1>
+        <h1 className={home.pageTitle}>Documenti</h1>
         <p className={home.lead}>
           {isResident
             ? 'Quello che ti ha consegnato il costruttore e quello che aggiungi tu. Tutto in un posto.'

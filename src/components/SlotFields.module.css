@@ -6,7 +6,7 @@
 .date { display: block; width: 100%; min-width: 0; padding: 8px 12px; }
 .stepper { display: flex; align-items: center; gap: 6px; }
 .time { width: 72px; padding: 8px 4px; text-align: center; font-variant-numeric: tabular-nums; }
-.step { width: 44px; height: 46px; display: grid; place-items: center; border: 1px solid #cfdcd3; border-radius: 12px; background: #fff; color: #0b5149; }
+.step { width: 44px; height: 46px; display: grid; place-items: center; border: 1px solid #cfdcd3; border-radius: 12px; background: #fff; color: #04342c; }
 .step:hover:not(:disabled) { background: #f1f6f2; }
 .date:focus-visible, .time:focus-visible, .step:focus-visible { outline: 3px solid #a3c9b9; outline-offset: 1px; }
 .row :disabled { opacity: .55; }

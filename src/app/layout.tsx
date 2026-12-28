@@ -7,7 +7,7 @@ import { ToastProvider } from '@/components/ui/Toast'
 
 const inter = Inter({
   subsets: ['latin'],
-  weight: ['400', '500'],
+  weight: ['400', '500', '600'],
   variable: '--font-inter',
   display: 'swap',
 })
