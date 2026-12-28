@@ -1,12 +1,14 @@
 'use client'
 
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { cn } from '@/lib/cn'
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+const noop = () => () => {}
 
 interface BottomSheetProps {
   open: boolean
@@ -31,10 +33,12 @@ interface BottomSheetProps {
  */
 export function BottomSheet({ open, onClose, title, subtitle, children }: BottomSheetProps) {
   const panelRef = useRef<HTMLDivElement>(null)
+  // Sul server non c'è document: un foglio già aperto all'arrivo compare dopo l'idratazione.
+  const inBrowser = useSyncExternalStore(noop, () => true, () => false)
   const previouslyFocused = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
-    if (!open) return
+    if (!open || !inBrowser) return
 
     previouslyFocused.current = document.activeElement as HTMLElement | null
     document.body.style.overflow = 'hidden'
@@ -71,9 +75,9 @@ export function BottomSheet({ open, onClose, title, subtitle, children }: Bottom
       window.removeEventListener('keydown', handleKeyDown)
       previouslyFocused.current?.focus()
     }
-  }, [open, onClose])
+  }, [open, onClose, inBrowser])
 
-  if (!open) return null
+  if (!open || !inBrowser) return null
 
   return createPortal(
     <div
