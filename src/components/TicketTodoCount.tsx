@@ -21,7 +21,7 @@ export async function TicketTodoCount({ role }: { role: string }) {
   const n = (data as unknown as (TicketRow & { ticket_reminders: unknown })[]).filter(t => canHandle(t, role) && needsStaff(queueKey({ ...t, reminder: normalizeEmbed<TicketReminder>(t.ticket_reminders) }, now))).length
   if (n === 0) return null
   return (
-    <span className="min-w-5 text-center text-xs font-medium leading-none px-1.5 py-1 rounded-full bg-status-inprogress text-white">
+    <span className="min-w-5 text-center text-[13px] font-semibold leading-none px-1.5 py-1 rounded-full bg-[#daeee2] text-brand-dark">
       {n > 99 ? '99+' : n}<span className="sr-only"> da seguire</span>
     </span>
   )

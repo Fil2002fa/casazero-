@@ -8,15 +8,23 @@
 .item[aria-current] .icon { background: #dcece4; }
 .item:focus-visible { outline: 3px solid #a3c9b9; outline-offset: -2px; border-radius: 10px; }
 
-/* Menu a sinistra, da 1024px. */
-.side { position: fixed; inset: 0 auto 0 0; width: 15rem; flex-direction: column; gap: 24px; overflow-y: auto; padding: 24px 16px; background: #fff; border-right: 1px solid #e0e7e0; color: #1c312d; font-family: var(--font-sans); }
-.brand { display: flex; align-items: center; gap: 12px; padding: 0 8px; }
-.brandMark { flex: 0 0 38px; height: 38px; border-radius: 11px; background: #04342c; color: #fff; display: grid; place-items: center; font-weight: 600; font-size: 14px; }
-.brandText { min-width: 0; }
-.brandName { margin: 0; font-weight: 600; font-size: 16px; line-height: 1.25; }
-.brandSub { margin: 2px 0 0; font-size: 12px; line-height: 1.35; color: #5c6e67; overflow-wrap: anywhere; }
-.sideNav { display: flex; flex-direction: column; gap: 4px; }
-.sideItem { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; border-radius: 12px; font-size: 15px; font-weight: 500; }
-.sideItem:hover { background: #f4f7f4; }
-.sideItem[aria-current] { background: #e3efe8; color: #04342c; font-weight: 600; }
-.sideItem:focus-visible { outline: 3px solid #a3c9b9; outline-offset: -2px; }
+/* Menu a sinistra, da 1024px: verde scuro, uguale a quello dell'impresa. */
+.side { position: fixed; inset: 0 auto 0 0; width: 15.5rem; flex-direction: column; overflow-y: auto; padding: 32px 18px 18px; background: var(--color-brand-dark); color: #fff; font-family: var(--font-sans); }
+.brand { padding: 0 12px 32px; }
+.sideNav { display: flex; flex-direction: column; gap: 6px; }
+.sideItem { display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 0 16px; border-radius: 8px; font-size: 16px; font-weight: 500; color: #e3efea; }
+.sideItem svg { flex-shrink: 0; color: #c3dfd4; }
+.sideItem:hover { background: #ffffff12; }
+.sideItem[aria-current] { background: #ffffff24; color: #fff; font-weight: 600; }
+.sideItem[aria-current] svg { color: #fff; }
+.sideItem:focus-visible, .person:focus-visible { outline: 3px solid var(--color-brand-accent); outline-offset: -3px; }
+.count { margin-left: auto; min-width: 24px; padding: 0 7px; border-radius: 12px; background: #daeee2; color: var(--color-brand-dark); font-size: 14px; font-weight: 600; line-height: 24px; text-align: center; }
+.person { display: flex; align-items: center; gap: 12px; margin-top: auto; padding: 14px 10px; border-radius: 8px; color: #fff; }
+.person:hover, .person[aria-current] { background: #ffffff12; }
+.rule { height: 1px; margin: auto 0 10px; background: #ffffff30; }
+.rule + .person { margin-top: 0; }
+.avatar { flex: 0 0 40px; height: 40px; border-radius: 50%; background: #c9e6d7; color: var(--color-brand-dark); display: grid; place-items: center; font-size: 15px; font-weight: 600; }
+.who { flex: 1; min-width: 0; display: grid; font-size: 15px; font-weight: 600; line-height: 1.35; }
+.who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who small { font-size: 14px; font-weight: 400; color: #bfd6cc; }
+@media (min-width: 1700px) { .side { width: 16.5rem; } }

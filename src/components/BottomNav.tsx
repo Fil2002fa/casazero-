@@ -2,7 +2,8 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Home, FolderOpen, MessageSquareWarning, Wrench, BookOpen, User } from 'lucide-react'
+import { Home, FolderOpen, MessageSquareWarning, Wrench, BookOpen, User, ChevronRight } from 'lucide-react'
+import { BrandMark } from './BrandMark'
 import styles from './BottomNav.module.css'
 
 /** `sections`: pagine che si aprono da quella voce, che resta accesa anche lì. */
@@ -21,7 +22,6 @@ const SIDE_ITEMS = [
   { href: '/documenti', icon: FolderOpen, label: 'Documenti', sections: ['/cerca'] },
   { href: '/fascicolo', icon: BookOpen, label: 'Fascicolo', sections: [] },
   { href: '/segnalazioni', icon: MessageSquareWarning, label: 'Segnalazioni', sections: [] },
-  { href: '/profilo', icon: User, label: 'Profilo', sections: [] },
 ] as const
 
 const under = (pathname: string, base: string) => pathname === base || pathname.startsWith(`${base}/`)
@@ -49,37 +49,36 @@ export default function BottomNav() {
   )
 }
 
-/** Computer: menu a sinistra. Una sola delle due barre è visibile. */
-export function ResidentSideNav({ subtitle }: { subtitle: string }) {
+/** Computer: menu a sinistra, con il profilo in fondo. Una sola delle due barre è visibile. */
+export function ResidentSideNav({ name, initials, todo }: { name: string; initials: string; /** Numero accanto a Segnalazioni, reso dal server. */ todo?: React.ReactNode }) {
   const pathname = usePathname()
+  const inProfile = under(pathname, '/profilo')
   return (
     <div className={`hidden lg:flex z-sticky ${styles.side}`}>
-      <div className={styles.brand}>
-        <span className={styles.brandMark} aria-hidden="true">CZ</span>
-        <div className={styles.brandText}>
-          <p className={styles.brandName}>CasaZero</p>
-          {subtitle && <p className={styles.brandSub}>{subtitle}</p>}
-        </div>
-      </div>
+      <div className={styles.brand}><BrandMark onDark iconSize={30} textClassName="text-2xl font-semibold tracking-tight" /></div>
       <nav aria-label="Menu" className={styles.sideNav}>
         {SIDE_ITEMS.map(({ href, icon: Icon, label, sections }) => {
           const active = isActive(pathname, href, sections)
           return (
             <Link key={href} href={href} aria-current={current(pathname, href, active)} className={styles.sideItem}>
-              <Icon size={19} strokeWidth={active ? 2.1 : 1.8} aria-hidden="true" />
+              <Icon size={21} strokeWidth={1.8} aria-hidden="true" />
               {label}
+              {href === '/segnalazioni' && todo}
             </Link>
           )
         })}
       </nav>
+      <div className={styles.rule} aria-hidden="true" />
+      <Link href="/profilo" aria-current={current(pathname, '/profilo', inProfile)} className={styles.person}>
+        <span className={styles.avatar} aria-hidden="true">{initials}</span>
+        <span className={styles.who}><span>{name}</span><small>Il mio profilo</small></span>
+        <ChevronRight size={18} aria-hidden="true" />
+      </Link>
     </div>
   )
 }
 
-/** Le pagine a due colonne usano la larghezza; quelle da leggere restano strette. */
-const WIDE = ['/segnalazioni']
+/** Il contenuto usa tutto lo schermo, fino a 1560px più i margini. */
 export function ResidentMain({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname()
-  const wide = pathname === '/' || WIDE.some(w => under(pathname, w))
-  return <main className={`flex-1 w-full max-w-lg mx-auto pb-20 lg:pb-6 ${wide ? 'lg:max-w-[67rem]' : 'lg:max-w-[47rem]'}`}>{children}</main>
+  return <main className="flex-1 w-full max-w-lg mx-auto pb-20 lg:pb-0 lg:max-w-[103.5rem]">{children}</main>
 }

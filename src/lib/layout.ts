@@ -7,8 +7,8 @@
 // tutta la larghezza disponibile accanto alla sidebar. Il valore viene dalla scala
 // di spaziatura chiusa del design system (4/8/12/16/24/48px — DESIGN.md): 16px
 // sotto lg, dove non c'è sidebar e lo schermo è quello di un telefono o di un
-// tablet, 24px da lg in su. Il breakpoint è lo stesso della sidebar.
-export const CONTENT_GRID = 'px-4 lg:px-6'
+// tablet, 48px da lg in su, come nelle pagine di chi abita. Il breakpoint è lo stesso della sidebar.
+export const CONTENT_GRID = 'px-4 lg:px-12'
 
 // Ritmo verticale del contenuto: 24px sotto la barra identità, 48px in fondo
 // perché il contenuto non tocchi il bordo dell'area di scroll.

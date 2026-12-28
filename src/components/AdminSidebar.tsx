@@ -73,9 +73,9 @@ function NavContent({ role, account, todo, onNavigate, brandAction }: Props & {
         <Link
           href="/admin/residences"
           onClick={onNavigate}
-          className="h-14 flex-1 flex items-center px-3 rounded-lg focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand-dark/20 focus-visible:ring-offset-2"
+          className="h-14 flex-1 flex items-center px-3 rounded-lg focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand-accent"
         >
-          <BrandMark />
+          <BrandMark onDark iconSize={26} textClassName="text-xl font-semibold tracking-tight" />
         </Link>
         {brandAction}
       </div>
@@ -87,16 +87,16 @@ function NavContent({ role, account, todo, onNavigate, brandAction }: Props & {
             return (
               <li key={href}>
                 {dividerBefore && (
-                  <hr className="my-2 border-0 border-t border-border" />
+                  <hr className="my-2 border-0 border-t border-white/20" />
                 )}
                 <Link
                   href={href}
                   onClick={onNavigate}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`flex items-center gap-3 px-3 h-11 lg:h-9 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand-dark/20 focus-visible:ring-offset-2 ${
+                  className={`flex items-center gap-3 px-3 h-11 rounded-lg text-[15px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand-accent ${
                     isActive
-                      ? 'bg-brand-dark text-white'
-                      : 'text-text-primary hover:bg-brand-dark/6'
+                      ? 'bg-white/14 text-white font-semibold'
+                      : 'text-[#e3efea] hover:bg-white/7'
                   }`}
                 >
                   <Icon size={18} strokeWidth={isActive ? 2.2 : 1.6} />
@@ -117,12 +117,12 @@ function NavContent({ role, account, todo, onNavigate, brandAction }: Props & {
       {/* Chi sono + logout, in fondo: stessa forma per super_admin e admin,
           nella sidebar e nel drawer. Il form e' fratello dell'identita', mai
           dentro un altro elemento interattivo. */}
-      <div className="flex-shrink-0 border-t border-border px-3 py-3 space-y-1">
-        <AccountIdentity fullName={account.fullName} email={account.email} role={role} className="px-3 py-1" />
+      <div className="flex-shrink-0 border-t border-white/20 px-3 py-3 space-y-1">
+        <AccountIdentity onDark fullName={account.fullName} email={account.email} role={role} className="px-3 py-1" />
         <form action={signOut.bind(null, null)}>
           <button
             type="submit"
-            className="flex w-full items-center gap-3 px-3 h-11 lg:h-9 rounded-lg text-sm font-medium text-text-primary hover:bg-brand-dark/6 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand-dark/20 focus-visible:ring-offset-2"
+            className="flex w-full items-center gap-3 px-3 h-11 rounded-lg text-[15px] font-medium text-[#e3efea] hover:bg-white/7 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand-accent"
           >
             <LogOut size={18} strokeWidth={1.6} />
             Esci dall&apos;account
@@ -136,7 +136,7 @@ function NavContent({ role, account, todo, onNavigate, brandAction }: Props & {
 // Sidebar fissa: esiste solo da lg in su. Sotto lg la navigazione è MobileNav.
 export default function AdminSidebar({ role, account, todo }: Props) {
   return (
-    <aside className="hidden lg:flex w-60 flex-shrink-0 flex-col bg-background">
+    <aside className="hidden lg:flex w-62 min-[1700px]:w-66 flex-shrink-0 flex-col bg-brand-dark">
       <NavContent role={role} account={account} todo={todo} />
     </aside>
   )
@@ -193,7 +193,7 @@ export function MobileNav({ role, account, todo }: Props) {
             aria-modal="true"
             aria-label="Menu"
             tabIndex={-1}
-            className="z-modal fixed inset-y-0 left-0 w-60 flex flex-col overflow-y-auto bg-background shadow-elevated outline-none"
+            className="z-modal fixed inset-y-0 left-0 w-66 flex flex-col overflow-y-auto bg-brand-dark shadow-elevated outline-none"
             onClick={(e) => e.stopPropagation()}
           >
             <NavContent
@@ -206,7 +206,7 @@ export function MobileNav({ role, account, todo }: Props) {
                   type="button"
                   onClick={close}
                   aria-label="Chiudi menu"
-                  className="mr-1 inline-flex items-center justify-center w-11 h-11 flex-shrink-0 rounded-lg text-neutral-600 hover:bg-brand-dark/6 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand-dark/20 focus-visible:ring-offset-2"
+                  className="mr-1 inline-flex items-center justify-center w-11 h-11 flex-shrink-0 rounded-lg text-white hover:bg-white/7 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand-accent"
                 >
                   <X className="w-5 h-5" strokeWidth={1.8} />
                 </button>
