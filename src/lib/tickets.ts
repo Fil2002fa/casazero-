@@ -79,7 +79,8 @@ export const TICKET_MAX_OPEN_PER_UNIT = 20
 /** Un elenco solo: dentro casa o nelle parti comuni. Il punto preciso si scrive a parte. */
 export const COMMON_SPOT = 'Parti comuni'
 export const TICKET_SPOTS = ['Bagno', 'Cucina', 'Camera', 'Soggiorno', 'Altro', COMMON_SPOT] as const
-export const TICKET_MAX_SPOT_DETAIL = 28
+/** Con il nome della stanza davanti resta sotto i 200 caratteri di tickets.place. */
+export const TICKET_MAX_SPOT_DETAIL = 160
 
 export const TICKET_SCOPE_LABELS: Record<TicketScope, string> = {
   appartamento: 'Il tuo appartamento',

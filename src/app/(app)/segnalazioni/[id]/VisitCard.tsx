@@ -24,7 +24,7 @@ export function VisitCard({ ticket: t, now, comes, kept = false }: { ticket: Tic
       <p className={styles.stepTime}>{arrivalLabel(when)}</p>
       <p className={styles.stepWho}>{comes} {t.visit_access ? 'Serve qualcuno in casa.' : 'Non serve che tu sia in casa.'}</p>
       {visit === 'da_verificare' && <p className={styles.stepWho}>Dopo la visita qui trovi com’è andata.</p>}
-      {!kept && canResidentDo('orario_alternativo', visit, t.visit_access, over) && <Link href={`/segnalazioni/${t.id}/orario`} className={styles.onDark}>Cambia orario</Link>}
+      {!kept && canResidentDo('orario_alternativo', visit, t.visit_access, over) && <Link href={`/segnalazioni/${t.id}/orario`} className={styles.onDark}>Chiedi un altro orario</Link>}
       {!kept && canResidentDo('visita_saltata', visit, t.visit_access, over) && <MissedVisit id={t.id} seen={t.visit_state ?? ''} />}
     </section>
   )

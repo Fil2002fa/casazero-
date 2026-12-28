@@ -47,7 +47,7 @@ CREATE TABLE public.tickets (
   -- senza residente nessuno puo' confermare: la segnalazione risolta e' chiusa
   has_resident     boolean GENERATED ALWAYS AS (created_by IS NOT NULL) STORED,
   scope            text NOT NULL CHECK (scope IN ('appartamento', 'parti_comuni')),
-  place            text NOT NULL CHECK (char_length(place) BETWEEN 1 AND 40),
+  place            text NOT NULL CHECK (char_length(place) BETWEEN 1 AND 200),
   description      text NOT NULL CHECK (char_length(btrim(description)) BETWEEN 1 AND 1000),
   status           text NOT NULL DEFAULT 'nuova'
                    CHECK (status IN ('nuova', 'in_lavorazione', 'risolta', 'respinta')),

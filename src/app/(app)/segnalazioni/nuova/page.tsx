@@ -7,7 +7,7 @@ import { TICKET_SELECT, type TicketRow } from '@/lib/tickets'
 import { nowIT } from '@/lib/ticket-visits'
 import home from '../../home.module.css'
 import styles from '../segnalazioni.module.css'
-import { TicketLinks } from '../TicketLinks'
+import { KnownTickets } from '../TicketLinks'
 import { NewTicketForm } from './NewTicketForm'
 
 export const metadata: Metadata = { title: 'Segnala un problema' }
@@ -23,13 +23,13 @@ export default async function NuovaSegnalazionePage() {
       <Link href="/" className={styles.back}><ChevronLeft size={17} aria-hidden="true" /> Home</Link>
       <h1 className={home.pageTitle}>Cosa succede?</h1>
       <div className={styles.columns}>
-        <div className={styles.main}><NewTicketForm /></div>
+        <div className={styles.main}><NewTicketForm userId={profile.id} /></div>
         <aside className={styles.side}>
           {open.length > 0 && (
             <section className={styles.panel} aria-label="Già segnalati">
               <h2>Già segnalati</h2>
-              <p className={styles.panelLead}>Se è uno di questi, aggiungi lì un aggiornamento.</p>
-              <TicketLinks rows={open} now={nowIT()} />
+              <p className={styles.panelLead}>Se è uno di questi, aggiungi lì un aggiornamento. Quello che stai scrivendo resta qui.</p>
+              <KnownTickets rows={open} now={nowIT()} />
             </section>
           )}
           <section className={styles.panel} aria-label="Dopo l’invio">

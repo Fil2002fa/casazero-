@@ -12,7 +12,7 @@ import { handlerWords } from '../../handler.server'
 import { VisitCard } from '../VisitCard'
 import { ChangeForm } from './ChangeForm'
 
-export const metadata: Metadata = { title: 'Cambia orario' }
+export const metadata: Metadata = { title: 'Chiedi un altro orario' }
 
 export default async function CambiaOrarioPage({ params }: { params: Promise<{ id: string }> }) {
   const profile = await requireProfile()
@@ -35,7 +35,7 @@ export default async function CambiaOrarioPage({ params }: { params: Promise<{ i
   return (
     <div className={`${home.home} pb-safe`}>
       <Link href={`/segnalazioni/${t.id}`} className={styles.back}><ChevronLeft size={17} aria-hidden="true" /> {ticketHeadline(t)}</Link>
-      <h1 className={home.pageTitle}>{fixed ? 'Cambia orario' : 'Proponi un orario'}</h1>
+      <h1 className={home.pageTitle}>{fixed ? 'Chiedi un altro orario' : 'Proponi un orario'}</h1>
       <div className={styles.columns}>
         {fixed && <div className={styles.sideTop}><VisitCard ticket={t} now={now} comes={comes} kept /></div>}
         <div className={styles.main}>

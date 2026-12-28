@@ -36,9 +36,9 @@ export function QuestionCard({ id, question, by }: { id: string; question: strin
     <form className={styles.ask} aria-label="Domanda" onSubmit={e => { e.preventDefault(); f.send(false, () => {}) }}>
       <p className={styles.askLabel}>{by} ti ha fatto una domanda</p>
       <h2 className={styles.question}>{question}</h2>
-      <label className="sr-only" htmlFor="risposta">La tua risposta</label>
-      <textarea id="risposta" className={styles.text} style={{ minHeight: 84 }} maxLength={TICKET_MAX_TEXT} placeholder="Scrivi qui" value={f.text} onChange={e => f.setText(e.target.value)} />
       <PhotoPicker state={f.photos} disabled={f.isPending} />
+      <label className={styles.label} htmlFor="risposta" style={{ marginTop: 16 }}>Oppure scrivi</label>
+      <textarea id="risposta" className={styles.text} style={{ minHeight: 84 }} maxLength={TICKET_MAX_TEXT} value={f.text} onChange={e => f.setText(e.target.value)} />
       {f.error && <p className={styles.error} role="alert">{f.error}</p>}
       <div className={styles.askRow}>
         <button type="submit" className={styles.primary} disabled={f.isPending || f.photos.preparing || f.empty}>{f.isPending ? 'Invio…' : 'Rispondi'}</button>
@@ -54,16 +54,16 @@ export function UpdateForm({ id, hasVisit, who }: { id: string; hasVisit: boolea
   const [sent, setSent] = useState(false)
   if (!open) {
     return (
-      <section className={styles.box} aria-label="Aggiornamento">
+      <section id="aggiorna" className={styles.box} aria-label="Aggiornamento">
         {sent && <p className={styles.sent} role="status">Aggiornamento inviato. {who} lo trova in questa segnalazione.</p>}
-        <p className={styles.boxTitle}>È cambiato qualcosa?</p>
-        <p>Per esempio perde di più, o si è fermato.</p>
+        <p className={styles.boxTitle}>È cambiato qualcosa, o vuoi correggere?</p>
+        <p>Quello che hai inviato resta scritto: per correggerlo aggiungi un aggiornamento.</p>
         <button type="button" className={styles.secondary} style={{ marginTop: 12 }} onClick={() => { setOpen(true); setSent(false) }}>Aggiungi un aggiornamento</button>
       </section>
     )
   }
   return (
-    <form className={styles.box} aria-label="Aggiornamento" onSubmit={e => { e.preventDefault(); f.send(false, () => { setOpen(false); setSent(true) }) }}>
+    <form id="aggiorna" className={styles.box} aria-label="Aggiornamento" onSubmit={e => { e.preventDefault(); f.send(false, () => { setOpen(false); setSent(true) }) }}>
       <label className={styles.boxTitle} htmlFor="aggiornamento">Cosa è cambiato?</label>
       <textarea id="aggiornamento" autoFocus className={styles.text} style={{ minHeight: 88 }} maxLength={TICKET_MAX_TEXT} value={f.text} onChange={e => f.setText(e.target.value)} />
       {hasVisit && <p className={styles.note} style={{ margin: '8px 0 0' }}>La visita resta fissata.</p>}
