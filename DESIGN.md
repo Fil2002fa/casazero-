@@ -27,7 +27,7 @@ colors:
 typography:
   display:
     fontFamily: "var(--font-source-serif), ui-serif, Georgia, serif"
-    fontSize: "1.875rem"
+    fontSize: "2.375rem"
     fontWeight: 600
     lineHeight: 1.2
     letterSpacing: "normal"
@@ -79,7 +79,7 @@ components:
     rounded: "{rounded.lg}"
     typography: "{typography.title}"
     padding: "0 16px"
-    height: "36px"
+    height: "40px"
   button-primary-hover:
     backgroundColor: "#0B4A40"
   button-secondary:
@@ -88,21 +88,21 @@ components:
     rounded: "{rounded.lg}"
     typography: "{typography.title}"
     padding: "0 16px"
-    height: "36px"
+    height: "40px"
   button-ghost:
     backgroundColor: "transparent"
     textColor: "{colors.neutral-600}"
     rounded: "{rounded.lg}"
     typography: "{typography.title}"
     padding: "0 16px"
-    height: "36px"
+    height: "40px"
   button-destructive:
     backgroundColor: "{colors.status-overdue}"
     textColor: "#FFFFFF"
     rounded: "{rounded.lg}"
     typography: "{typography.title}"
     padding: "0 16px"
-    height: "36px"
+    height: "40px"
   badge-status:
     rounded: "{rounded.full}"
     typography: "{typography.micro}"
@@ -124,7 +124,7 @@ components:
     rounded: "{rounded.lg}"
     typography: "{typography.body}"
     padding: "0 12px"
-    height: "36px"
+    height: "40px"
 ---
 
 # Design System: CasaZero
@@ -184,12 +184,12 @@ Palette quasi monocromatica: il verde profondo domina header, azioni primarie e 
 ## 3. Typography
 
 **Display Font:** Source Serif 4 (`var(--font-source-serif)`, fallback `ui-serif, Georgia, serif`) — introdotta in questa sessione, variable font caricata via `next/font`, un solo peso attivo (600).
-**Body/UI Font:** Inter (`var(--font-inter)`, fallback `ui-sans-serif, system-ui, sans-serif`) — invariata, due soli pesi (400/500).
+**Body/UI Font:** Inter (`var(--font-inter)`, fallback `ui-sans-serif, system-ui, sans-serif`) — tre pesi: 400, 500, 600.
 
 **Character:** Contrasto deliberato, non decorativo: il serif compare solo dove il documento vuole affermare la propria autorità (titolo di pagina, nome della residenza, il numero che riassume uno stato), il sans fa tutto il resto senza farsi notare. Le due famiglie non si mescolano mai nello stesso elemento.
 
 ### Hierarchy
-- **Display** (600, `30px`/36, line-height 1.2, Source Serif 4): **uso esclusivo** — H1 di pagina, nome residenza nelle testate, numeri chiave delle card di riepilogo. Da nessun'altra parte.
+- **Display** (600, `30px` dal telefono e `38px` da computer, line-height 1.2, Source Serif 4): **uso esclusivo** — H1 di pagina, nome residenza nelle testate, numeri chiave delle card di riepilogo. Da nessun'altra parte.
 - **Headline** (600, `18px`/28, line-height 1.56, Inter): H2 di sezione.
 - **Title** (500, `14px`/20, line-height 1.4, Inter): titoli di card, nomi di voci, label dei form.
 - **Body** (400, `14px`/20, line-height 1.43, Inter): testo corrente, descrizioni, note.
@@ -199,7 +199,9 @@ Palette quasi monocromatica: il verde profondo domina header, azioni primarie e 
 Celle numeriche e date nei componenti `ui/` usano sempre `tabular-nums`.
 
 ### Named Rules
-**La Regola dei Due Pesi (sans).** Solo 400 e 500 esistono su Inter. Mai bold (700): l'enfasi si ottiene con 500 + colore, non con peso extra.
+**La Regola dei Tre Pesi (sans).** Su Inter 400 per il testo, 500 per le voci, 600 per titoli di sezione e pulsanti. Mai 700. I pesi usati nel CSS sono solo quelli caricati in `layout.tsx`: un peso non caricato lo inventa il browser e sembra un altro carattere.
+
+**La Regola dei 13 pixel.** Nelle pagine di chi abita niente testo sotto i 13px, salvo i nomi della barra in basso (12px). Il testo da leggere è 15 o 16px.
 
 **La Regola dell'Uso Esclusivo del Serif.** Source Serif 4 compare solo in tre punti (H1, nome residenza in testata, numero chiave di riepilogo). Ogni altro uso — bottoni, badge, corpo, tabelle — è un errore, non una variazione di stile.
 
@@ -223,11 +225,11 @@ I componenti condivisi vivono in `src/components/ui/` (Badge, Button, Modal, Toa
 
 ### Buttons
 - **Shape:** `rounded-lg` (8px).
-- **Primary:** `bg-brand-dark` testo bianco, hover `#0B4A40`, altezza `h-11 md:h-9` (44px touch / 36px desktop da `md:` in su) — un solo primary per vista.
-- **Secondary:** `bg-surface` bordo `border`, testo `neutral-900`, hover `bg-background`.
+- **Primary:** `bg-brand-dark` testo bianco, hover `#0B4A40`, altezza `h-11 md:h-10` (44px touch / 40px da `md:` in su), testo 15/600 — un solo primary per vista.
+- **Secondary:** `bg-surface` bordo `#B9C7BF`, testo `brand-dark`, hover `bg-background`.
 - **Ghost:** testo `neutral-600`, hover `brand-dark` alpha 0.06.
 - **Destructive:** `bg-status-overdue` testo bianco — **esiste solo nel footer di una `Modal` di conferma**, mai come bottone in pagina.
-- **Size "table":** `h-8` (32px), solo variant secondary/ghost dentro righe di tabella, mai primary.
+- **Size "table":** `h-9` (36px), solo variant secondary/ghost dentro righe di tabella, mai primary.
 - **Focus:** ring 3px `brand-dark` alpha 0.2, offset 2, sempre visibile.
 - **Disabled:** opacity 40%, mai nascosto.
 
@@ -247,10 +249,10 @@ Tre forme per tre livelli informativi, mai intercambiabili:
 - **Eccezione legacy:** `MaintenanceCard` usa `border-l-4` colorato come indicatore di stato scaduto/in corso — pattern isolato, non da estendere; nessun componente `ui/` lo replica.
 
 ### Inputs / Fields
-- **Style:** `Input`/`Textarea`/`Select` — `border` `rounded-lg`, testo 14px, altezza `h-11 md:h-9` (44px touch / 36px desktop).
+- **Style:** `Input`/`Textarea`/`Select` — bordo `#B9C7BF` `rounded-lg`, testo 15px (16px sul telefono), altezza `h-11 md:h-10`.
 - **Focus:** bordo `brand-dark` + ring 3px `brand-dark` alpha 0.12.
 - **Error:** bordo `status-overdue`, `aria-invalid` automatico da `error`; `FieldError` accetta `id` per il collegamento `aria-describedby`.
-- **Label:** 13/500 `neutral-700`, gap 8px sopra il campo. **Placeholder solo per esempi di formato**, mai come label. Facoltativo marcato per parola ("(facoltativo)"), mai asterisco.
+- **Label:** 14/600 `neutral-900`, gap 8px sopra il campo. **Placeholder solo per esempi di formato**, mai come label. Facoltativo marcato per parola ("(facoltativo)"), mai asterisco.
 
 ### Modal
 - `max-w-md` per conferme, `max-w-lg` per form; `rounded-xl`, `p-6`, overlay `brand-dark` alpha 0.4 (mai nero).
@@ -270,7 +272,10 @@ Tre forme per tre livelli informativi, mai intercambiabili:
 
 ### Navigation
 - **Bottom nav (solo PWA residente):** solo icone, stato attivo `bg-brand-light text-brand-dark` su tile `rounded-xl`. La dashboard non ha bottom nav: le due shell devono restare distinguibili a colpo d'occhio.
-- **Dashboard da `lg` in su:** sidebar fissa da 240px su `background`, voce attiva `bg-brand-dark` con testo bianco; scorre `<main>`.
+- **Dashboard da `lg` in su:** menu fisso da 248px (264 da 1700px) su `brand-dark`, voci bianche con icona, voce attiva più chiara, numero in menta; scorre `<main>`.
+- **Residente da `lg` in su:** lo stesso menu verde, con il profilo in basso. Sotto `lg` resta la barra in basso.
+- **Elenco e dettaglio (da `lg`):** Manutenzioni e Documenti hanno l'elenco a sinistra e la voce scelta a destra, che resta in vista. Se un filtro toglie la voce scelta si apre la prima che resta; se non resta niente il dettaglio sparisce. Sul telefono una cosa alla volta.
+- **`BottomSheet`:** foglio dal basso sul telefono, finestra al centro da `lg`. Un modulo che sta in una pagina non apre finestre.
 - **Dashboard sotto `lg`:** nessuna sidebar. Header sticky con hamburger che apre un drawer da sinistra con le stesse voci, alte 44px. Scorre il documento, non `<main>`. Due stati soli, nessuna sidebar a icone.
 
 ## 6. Do's and Don'ts
