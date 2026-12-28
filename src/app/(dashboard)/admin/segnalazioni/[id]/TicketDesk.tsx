@@ -133,13 +133,13 @@ export function TicketDesk({ ticket: t, now, residentName, residence, assignee, 
   return (
     <div className="space-y-6">
       {t.status === 'nuova' && (
-        <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#C3D5CB] bg-[#E6EFEA] p-4 lg:p-6" aria-label="Segnalazione nuova">
+        <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-brand-dark text-white p-4 lg:p-6" aria-label="Segnalazione nuova">
           <div className="flex-1 basis-72 min-w-0">
-            <h2 className={H2}>{t.has_resident ? `${who} aspetta una risposta` : 'Nessuno la segue ancora'}</h2>
-            <p className="text-[15px] leading-normal text-neutral-700">{t.has_resident ? 'Prendila in carico: così vede che ve ne state occupando. Il giorno lo fissi dopo.' : 'Prendila in carico. Il giorno lo fissi dopo.'}</p>
+            <h2 className="text-xl font-semibold tracking-tight">{t.has_resident ? `${who} aspetta una risposta` : 'Nessuno la segue ancora'}</h2>
+            <p className="text-[15px] leading-normal text-[#D5E5DD]">{t.has_resident ? 'Prendila in carico: così vede che ve ne state occupando. Il giorno lo fissi dopo.' : 'Prendila in carico. Il giorno lo fissi dopo.'}</p>
           </div>
-          <Button disabled={busy} onClick={() => newsAct.run('presa_in_carico', {})}>Prendi in carico</Button>
-          {!news && newsAct.error && <p role="alert" className="w-full text-[15px] leading-normal text-status-overdue">{newsAct.error}</p>}
+          <Button variant="secondary" disabled={busy} onClick={() => newsAct.run('presa_in_carico', {})}>Prendi in carico</Button>
+          {!news && newsAct.error && <p role="alert" className="w-full text-[15px] font-semibold leading-normal">{newsAct.error}</p>}
         </section>
       )}
 
