@@ -9,7 +9,6 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/admin'
 import { requireCaller } from '@/lib/require-caller'
-import { SISTEMI } from '@/lib/document-classification'
 import { normalizeEmbed } from '@/lib/postgrest-embed'
 import { dayLongIT, nowIT, slotLabel, visitOf, type Slot } from '@/lib/ticket-visits'
 import { notifyHandler, notifyResident, ticketWhere } from '@/lib/tickets.server'
@@ -23,8 +22,8 @@ type Caller = { userId: string; role: 'client' | 'admin' | 'super_admin'; fullNa
 const RETRY = 'Non è stato possibile salvare. Riprova tra poco.'
 const CHANGED = 'Lo stato è cambiato nel frattempo. Aggiorna la pagina.'
 
-const ROW = 'id, residence_id, unit_id, number, scope, description, status, sistema, handler, group_id, created_by, has_resident, next_action, visit_state, visit_reply_by, change_slot, appointment_date, appointment_time, appointment_end'
-type Row = Pick<TicketRow, 'id' | 'residence_id' | 'unit_id' | 'number' | 'scope' | 'description' | 'status' | 'sistema' | 'handler' | 'group_id' | 'has_resident'
+const ROW = 'id, residence_id, unit_id, number, scope, description, status, handler, group_id, created_by, has_resident, next_action, visit_state, visit_reply_by, change_slot, appointment_date, appointment_time, appointment_end'
+type Row = Pick<TicketRow, 'id' | 'residence_id' | 'unit_id' | 'number' | 'scope' | 'description' | 'status' | 'handler' | 'group_id' | 'has_resident'
   | 'next_action' | 'visit_state' | 'visit_reply_by' | 'change_slot' | 'appointment_date' | 'appointment_time' | 'appointment_end'> & { created_by: string | null }
 
 async function readTickets(action: string, ids: string[]): Promise<{ rows: Row[] } | { error: string }> {
@@ -101,7 +100,6 @@ function residentNotice(action: StaffAction, data: Record<string, unknown>, befo
     case 'promemoria_annullato':
     case 'novita_vista':
     case 'ditta_tolta':
-    case 'ditta_risposta':
       return null
   }
 }
@@ -141,20 +139,6 @@ export async function actOnTicket(input: { id: unknown; action: unknown; seen: u
   await tellResident(t, input.action, parsed.data)
   refresh()
   return { ok: true }
-}
-
-/** Impianto coinvolto: serve a trovare il fornitore. Dato interno dell'impresa, il residente non è avvisato. */
-export async function setTicketSistema(input: { id: unknown; sistema: unknown }): Promise<Result> {
-  const name = 'setTicketSistema'
-  const caller = await requireCaller(name, ['super_admin'])
-  if ('error' in caller) return { ok: false, error: caller.error }
-  if (typeof input.sistema !== 'string' || !(SISTEMI as string[]).includes(input.sistema)) return { ok: false, error: 'Scegli un impianto.' }
-  const read = await readMine(name, input.id, caller.role)
-  if ('error' in read) return { ok: false, error: read.error }
-  if (read.row.sistema === input.sistema) return { ok: true }
-  const result = await act(name, caller, read.row, 'impianto_indicato', read.row.status, { sistema: input.sistema })
-  if (result.ok) refresh()
-  return result
 }
 
 /** Passa una segnalazione delle parti comuni tra impresa e amministratore. */

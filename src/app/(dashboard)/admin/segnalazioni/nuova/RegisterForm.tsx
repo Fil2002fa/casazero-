@@ -72,7 +72,7 @@ export function RegisterForm({ residences, commonOnly, initialUnit }: { residenc
         <Label htmlFor="cosa">Cosa ha raccontato</Label>
         <Textarea id="cosa" value={description} onChange={e => setDescription(e.target.value)} maxLength={1000} placeholder="Per esempio: la finestra della camera non chiude bene da due settimane" />
       </div>
-      {error && <p role="alert" className="text-sm text-status-overdue">{error}</p>}
+      {error && <p role="alert" className="text-[15px] leading-normal text-status-overdue">{error}</p>}
       <Button type="submit" disabled={isPending}>{isPending ? 'Salvo…' : 'Registra'}</Button>
     </form>
   )

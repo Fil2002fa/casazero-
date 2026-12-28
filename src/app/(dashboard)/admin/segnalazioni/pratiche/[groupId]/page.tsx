@@ -26,7 +26,7 @@ export default async function PraticaPage({ params }: { params: Promise<{ groupI
   const failure = error ?? ticketsError
   if (failure || !group) {
     console.error('[pratica] lettura fallita', { groupId, failure })
-    return <p role="alert" className="bg-surface rounded-xl border border-border p-6 text-sm">Non è stato possibile caricare la pratica. Riprova tra poco.</p>
+    return <p role="alert" className="bg-surface rounded-xl border border-border p-6 text-[15px] leading-normal">Non è stato possibile caricare la pratica. Riprova tra poco.</p>
   }
 
   const now = nowIT()
@@ -43,13 +43,13 @@ export default async function PraticaPage({ params }: { params: Promise<{ groupI
       />
       {mine.length > 0 && (
         <section className="bg-surface rounded-xl border border-border p-4 lg:p-6">
-          <h2 className="text-sm font-medium text-neutral-900">Aggiorna tutte insieme</h2>
-          <p className="text-sm text-neutral-500 mt-1 mb-4">Ogni residente riceve la sua email, sulla sua segnalazione. Nessuno vede quelle degli altri.</p>
-          <StaffActions groupId={groupId} statuses={mine.map(t => t.status)} today={now.slice(0, 10)} />
+          <h2 className="text-[15px] leading-normal font-medium text-neutral-900">Aggiorna tutte insieme</h2>
+          <p className="text-[15px] leading-normal text-neutral-500 mt-1 mb-4">Ogni residente riceve la sua email, sulla sua segnalazione. Nessuno vede quelle degli altri.</p>
+          <StaffActions groupId={groupId} statuses={mine.map(t => t.status)} />
         </section>
       )}
       {rows.length > 0 ? <TicketTable rows={rows.map(t => toTableRow(t, now))} label="Segnalazioni della pratica" /> : (
-        <p className="bg-surface rounded-xl border border-border px-6 py-12 text-center text-sm text-neutral-500">Nessuna segnalazione in questa pratica.</p>
+        <p className="bg-surface rounded-xl border border-border px-6 py-12 text-center text-[15px] leading-normal text-neutral-500">Nessuna segnalazione in questa pratica.</p>
       )}
     </div>
   )

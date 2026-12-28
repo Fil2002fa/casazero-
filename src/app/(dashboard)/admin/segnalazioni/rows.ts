@@ -1,6 +1,6 @@
 import { unitLabelWithPrefix } from '@/lib/formatUnitLabel'
 import { normalizeEmbed } from '@/lib/postgrest-embed'
-import { QUEUE_LABELS, needsStaff, staffView, ticketHeadline, ticketStatusView, TICKET_SELECT, type TicketReminder, type TicketRow } from '@/lib/tickets'
+import { QUEUE_LABELS, needsStaff, reminderView, staffView, ticketHeadline, ticketStatusView, TICKET_SELECT, type TicketReminder, type TicketRow } from '@/lib/tickets'
 import type { TicketTableRow } from './TicketTable'
 
 export const TICKET_LIST_SELECT = `${TICKET_SELECT}, units(label), residences(name), ticket_reminders(text, due_date)`
@@ -18,15 +18,16 @@ export function toListRow(raw: Record<string, unknown>, names: Record<string, st
   }
 }
 
-/** "Residenza Magnolia, Unità 3, Anna Zanon" oppure "Residenza Magnolia, parti comuni". */
-export function whereOf(t: TicketListRow): string {
-  return [t.residenceName, t.scope === 'parti_comuni' ? 'parti comuni' : unitLabelWithPrefix(t.unitLabel), t.residentName].filter(Boolean).join(', ')
+/** "Unità 3, Anna Zanon" oppure "Parti comuni, Anna Zanon". */
+export function homeOf(t: TicketListRow): string {
+  return [t.scope === 'parti_comuni' ? 'Parti comuni' : unitLabelWithPrefix(t.unitLabel), t.residentName].filter(Boolean).join(', ')
 }
 
 export function toTableRow(t: TicketListRow, now: string): TicketTableRow {
   const view = staffView(t, now)
   return {
-    id: t.id, title: ticketHeadline(t), where: whereOf(t),
+    id: t.id, title: ticketHeadline(t), residence: t.residenceName, home: homeOf(t),
+    reminder: t.reminder && view.queue !== 'chiuse' ? reminderView(t.reminder, now) : null,
     state: view.queue === 'chiuse' ? ticketStatusView(t, 'impresa', now).label : view.text ?? QUEUE_LABELS[view.queue],
     tone: view.queue === 'in_ritardo' ? 'late' : needsStaff(view.queue) ? 'todo' : 'calm',
   }

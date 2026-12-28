@@ -6,8 +6,7 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/Button'
 import { Input, Label, Select, FieldHelp } from '@/components/ui/Input'
 import { useToast } from '@/components/ui/Toast'
-import { SISTEMI, SISTEMA_LABELS } from '@/lib/document-classification'
-import { groupTickets, handOverTicket, setTicketSistema, ungroupTicket } from '../actions'
+import { groupTickets, handOverTicket, ungroupTicket } from '../actions'
 
 function useRun() {
   const router = useRouter()
@@ -31,28 +30,13 @@ function useRun() {
   return { run, error, isPending }
 }
 
-export function SistemaPicker({ id, sistema }: { id: string; sistema: string | null }) {
-  const { run, error, isPending } = useRun()
-  return (
-    <div>
-      <Label htmlFor="sistema" className="sr-only">A quale impianto riguarda?</Label>
-      <Select id="sistema" value={sistema ?? ''} disabled={isPending} onChange={e => run(() => setTicketSistema({ id, sistema: e.target.value }), 'Impianto salvato.')}>
-        <option value="" disabled>Scegli</option>
-        {SISTEMI.map(s => <option key={s} value={s}>{SISTEMA_LABELS[s]}</option>)}
-      </Select>
-      <FieldHelp>Lo scegli tu: serve a trovare chi l’ha fatto. Il residente non lo vede.</FieldHelp>
-      {error && <p role="alert" className="mt-1 text-xs text-status-overdue">{error}</p>}
-    </div>
-  )
-}
-
 export function HandOver({ id, to }: { id: string; to: 'impresa' | 'amministratore' }) {
   const { run, error, isPending } = useRun()
   const [asking, setAsking] = useState(false)
   const name = to === 'impresa' ? 'all’impresa' : 'all’amministratore'
   return (
     <div className="space-y-2">
-      <p className="text-sm text-neutral-900">{asking ? `Passarla ${name}? Potrai ancora vederla, ma non aggiornarla.` : `Non tocca a te? Passala ${name}.`}</p>
+      <p className="text-[15px] leading-normal text-neutral-900">{asking ? `Passarla ${name}? Potrai ancora vederla, ma non aggiornarla.` : `Non tocca a te? Passala ${name}.`}</p>
       <div className="flex gap-2">
         {asking ? (
           <>
@@ -61,7 +45,7 @@ export function HandOver({ id, to }: { id: string; to: 'impresa' | 'amministrato
           </>
         ) : <Button variant="secondary" onClick={() => setAsking(true)}>Passa {name}</Button>}
       </div>
-      {error && <p role="alert" className="text-sm text-status-overdue">{error}</p>}
+      {error && <p role="alert" className="text-[15px] leading-normal text-status-overdue">{error}</p>}
     </div>
   )
 }
@@ -82,17 +66,17 @@ export function GroupBox({ id, group, linkable, groups }: {
   if (group) {
     return (
       <div className="space-y-3">
-        <p className="text-sm text-neutral-900 break-words">
+        <p className="text-[15px] leading-normal text-neutral-900 break-words">
           Fa parte di <Link href={`/admin/segnalazioni/pratiche/${group.id}`} className="font-medium text-brand-dark underline underline-offset-2">{group.title}</Link>
           {group.others > 0 && `, con ${group.others === 1 ? 'un’altra segnalazione' : `altre ${group.others} segnalazioni`}`}.
         </p>
         <Button variant="secondary" disabled={isPending} onClick={() => run(() => ungroupTicket({ id }), 'Tolta dalla pratica.')}>Togli dalla pratica</Button>
-        {error && <p role="alert" className="text-sm text-status-overdue">{error}</p>}
+        {error && <p role="alert" className="text-[15px] leading-normal text-status-overdue">{error}</p>}
       </div>
     )
   }
   if (linkable.length === 0 && groups.length === 0) {
-    return <p className="text-sm text-neutral-500">Non ci sono altre segnalazioni aperte nelle parti comuni di questa residenza.</p>
+    return <p className="text-[15px] leading-normal text-neutral-500">Non ci sono altre segnalazioni aperte nelle parti comuni di questa residenza.</p>
   }
   return (
     <div className="space-y-4">
@@ -110,12 +94,12 @@ export function GroupBox({ id, group, linkable, groups }: {
       )}
       {linkable.length > 0 && (
         <fieldset className="space-y-2 min-w-0">
-          <legend className="text-[13px] font-medium text-neutral-700 mb-2">È lo stesso problema di</legend>
+          <legend className="text-sm font-medium text-neutral-700 mb-2">È lo stesso problema di</legend>
           {linkable.map(l => (
             <label key={l.id} className="flex items-start gap-3 rounded-lg border border-border bg-surface p-3 cursor-pointer has-[:checked]:border-brand-dark">
               <input type="checkbox" className="mt-0.5 w-4 h-4 accent-brand-dark flex-shrink-0" checked={picked.includes(l.id)}
                 onChange={e => setPicked(e.target.checked ? [...picked, l.id] : picked.filter(x => x !== l.id))} />
-              <span className="min-w-0"><span className="block text-sm font-medium text-neutral-900">{l.label}</span><span className="block text-xs text-neutral-500 line-clamp-2">{l.detail}</span></span>
+              <span className="min-w-0"><span className="block text-[15px] leading-normal font-medium text-neutral-900">{l.label}</span><span className="block text-sm text-neutral-500 line-clamp-2">{l.detail}</span></span>
             </label>
           ))}
           {picked.length > 0 && (
@@ -128,7 +112,7 @@ export function GroupBox({ id, group, linkable, groups }: {
           )}
         </fieldset>
       )}
-      {error && <p role="alert" className="text-sm text-status-overdue">{error}</p>}
+      {error && <p role="alert" className="text-[15px] leading-normal text-status-overdue">{error}</p>}
     </div>
   )
 }

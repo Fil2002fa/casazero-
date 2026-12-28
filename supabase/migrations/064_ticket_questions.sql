@@ -39,12 +39,8 @@ CREATE TABLE public.ticket_desk (
   ticket_id      uuid PRIMARY KEY REFERENCES public.tickets(id),
   assignee_name  text CHECK (char_length(assignee_name) BETWEEN 1 AND 80),
   assignee_phone text CHECK (char_length(assignee_phone) BETWEEN 5 AND 30),
-  -- cosa ha detto la ditta; null = da sentire
-  assignee_reply text CHECK (assignee_reply IN ('viene', 'aspetto')),
-  -- l'ultima che ha detto di non poter venire
-  declined_name  text CHECK (char_length(declined_name) BETWEEN 1 AND 80),
   updated_at     timestamptz NOT NULL DEFAULT now(),
-  CHECK (assignee_name IS NOT NULL OR (assignee_phone IS NULL AND assignee_reply IS NULL))
+  CHECK (assignee_name IS NOT NULL OR assignee_phone IS NULL)
 );
 ALTER TABLE public.ticket_desk ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.ticket_desk FROM PUBLIC, anon, authenticated;
@@ -80,18 +76,18 @@ ALTER TABLE public.ticket_events DROP COLUMN internal;
 ALTER TABLE public.ticket_events DROP CONSTRAINT ticket_events_event_type_check;
 ALTER TABLE public.ticket_events ADD CONSTRAINT ticket_events_event_type_check CHECK (event_type IN (
   'creata', 'presa_in_carico', 'appuntamento_fissato', 'risolta',
-  'respinta', 'confermata', 'riaperta', 'impianto_indicato',
+  'respinta', 'confermata', 'riaperta',
   'incaricato', 'prossima_azione', 'passata', 'collegata', 'scollegata',
   'orari_proposti', 'proposta_ritirata', 'orario_scelto', 'orario_alternativo', 'richiamata_chiesta',
   'alternativa_accettata', 'visita_annullata', 'visita_saltata', 'lavoro_parziale',
   'aggiornamento', 'dettagli_aggiunti',
   'promemoria_impostato', 'promemoria_modificato', 'promemoria_completato', 'promemoria_annullato',
-  'domanda', 'risposta', 'novita_vista', 'cambio_rifiutato', 'ditta_tolta', 'ditta_risposta'
+  'domanda', 'risposta', 'novita_vista', 'cambio_rifiutato', 'ditta_tolta'
 ));
 ALTER TABLE public.ticket_events ADD COLUMN internal boolean GENERATED ALWAYS AS (event_type IN (
-  'impianto_indicato', 'collegata', 'scollegata',
+  'collegata', 'scollegata',
   'promemoria_impostato', 'promemoria_modificato', 'promemoria_completato', 'promemoria_annullato',
-  'incaricato', 'ditta_tolta', 'ditta_risposta', 'novita_vista'
+  'incaricato', 'ditta_tolta', 'novita_vista'
 )) STORED;
 CREATE POLICY "ticket_events: gli interni solo a chi li ha scritti"
   ON public.ticket_events FOR SELECT TO authenticated
@@ -105,7 +101,7 @@ CREATE POLICY "ticket_events: gli interni solo a chi li ha scritti"
 -- Stessa firma della 061 e della 063. Torna false, senza scrivere, se nel
 -- frattempo la situazione e' cambiata o se l'atto non e' possibile adesso.
 -- p_data: testo, data, fascia, fasce, rispondi_entro, presenza, incaricato,
--- telefono, risposta, domanda, foto, azione, sistema, handler, group_id.
+-- telefono, domanda, foto, azione, handler, group_id.
 -- visita_vista e' la situazione della visita che la persona aveva davanti: si
 -- confronta e non si conserva. foto arriva come elenco di percorsi gia'
 -- verificati: le righe vanno in ticket_photos, nello storico resta il numero.
@@ -178,7 +174,6 @@ BEGIN
     resident_news    = CASE WHEN p_event = 'risposta' THEN 'risposta'
                             WHEN p_event = 'dettagli_aggiunti' THEN 'aggiornamento'
                             WHEN v_reset OR p_event IN ('novita_vista', 'domanda') THEN NULL ELSE t.resident_news END,
-    sistema          = CASE WHEN p_event = 'impianto_indicato' THEN v_data->>'sistema' ELSE t.sistema END,
     handler          = CASE WHEN p_event = 'passata' THEN v_data->>'handler' ELSE t.handler END,
     group_id         = CASE WHEN p_event = 'collegata' THEN (v_data->>'group_id')::uuid
                             WHEN p_event = 'scollegata' THEN NULL ELSE t.group_id END,
@@ -232,24 +227,12 @@ BEGIN
   IF p_event = 'incaricato' THEN
     INSERT INTO public.ticket_desk (ticket_id, assignee_name, assignee_phone)
     VALUES (p_ticket_id, v_data->>'incaricato', v_data->>'telefono')
-    ON CONFLICT (ticket_id) DO UPDATE SET assignee_name = EXCLUDED.assignee_name, assignee_phone = EXCLUDED.assignee_phone,
-      assignee_reply = NULL, updated_at = pg_catalog.now();
+    ON CONFLICT (ticket_id) DO UPDATE SET assignee_name = EXCLUDED.assignee_name, assignee_phone = EXCLUDED.assignee_phone, updated_at = pg_catalog.now();
   ELSIF p_event = 'ditta_tolta' THEN
-    UPDATE public.ticket_desk d SET assignee_name = NULL, assignee_phone = NULL, assignee_reply = NULL, updated_at = pg_catalog.now()
+    UPDATE public.ticket_desk d SET assignee_name = NULL, assignee_phone = NULL, updated_at = pg_catalog.now()
      WHERE d.ticket_id = p_ticket_id;
-  ELSIF p_event = 'ditta_risposta' THEN
-    UPDATE public.ticket_desk d SET
-      declined_name  = CASE WHEN v_data->>'risposta' = 'non_puo' THEN d.assignee_name ELSE d.declined_name END,
-      assignee_reply = CASE WHEN v_data->>'risposta' = 'non_puo' THEN NULL ELSE v_data->>'risposta' END,
-      assignee_phone = CASE WHEN v_data->>'risposta' = 'non_puo' THEN NULL ELSE d.assignee_phone END,
-      assignee_name  = CASE WHEN v_data->>'risposta' = 'non_puo' THEN NULL ELSE d.assignee_name END,
-      updated_at     = pg_catalog.now()
-     WHERE d.ticket_id = p_ticket_id AND d.assignee_name IS NOT NULL;
   ELSIF p_event = 'passata' THEN
     DELETE FROM public.ticket_desk d WHERE d.ticket_id = p_ticket_id;
-  ELSIF v_fixed OR p_event IN ('orari_proposti', 'visita_annullata', 'visita_saltata', 'lavoro_parziale', 'riaperta') THEN
-    -- cambiato l'orario, quello che la ditta aveva detto non vale piu'
-    UPDATE public.ticket_desk d SET assignee_reply = NULL, updated_at = pg_catalog.now() WHERE d.ticket_id = p_ticket_id;
   END IF;
 
   INSERT INTO public.ticket_events (ticket_id, event_type, actor_id, actor_role, actor_name, payload)

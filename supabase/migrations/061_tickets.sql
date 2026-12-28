@@ -62,8 +62,6 @@ CREATE TABLE public.tickets (
   -- prossima azione con data: il residente la legge
   next_action      text CHECK (char_length(next_action) BETWEEN 1 AND 120),
   next_action_date date,
-  -- impianto indicato dall'impresa: chiave della tassonomia SISTEMI
-  sistema          text,
   -- data e ora di calendario, senza fuso: e' l'ora scritta dall'impresa
   appointment_date date,
   appointment_time text CHECK (appointment_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'),
@@ -89,7 +87,7 @@ CREATE TABLE public.ticket_events (
   ticket_id  uuid NOT NULL REFERENCES public.tickets(id),
   event_type text NOT NULL CHECK (event_type IN (
     'creata', 'presa_in_carico', 'appuntamento_fissato', 'risolta',
-    'respinta', 'confermata', 'riaperta', 'impianto_indicato',
+    'respinta', 'confermata', 'riaperta',
     'incaricato', 'prossima_azione', 'passata', 'collegata', 'scollegata'
   )),
   -- congelati all'atto, senza FK: lo storico sopravvive all'account
@@ -220,7 +218,7 @@ $$;
 
 -- Un atto = stato + evento, nella stessa transazione. p_from protegge da due
 -- schede aperte: se lo stato e' cambiato torna false e non scrive niente.
--- p_data porta solo le chiavi dell'atto: testo, data, ora, sistema, incaricato,
+-- p_data porta solo le chiavi dell'atto: testo, data, ora, incaricato,
 -- azione, handler, group_id.
 CREATE OR REPLACE FUNCTION public.czero_ticket_act(
   p_ticket_id uuid, p_event text, p_from text, p_to text,
@@ -244,7 +242,6 @@ BEGIN
     next_action_date = CASE WHEN p_event = 'prossima_azione' THEN (p_data->>'data')::date
                             WHEN v_reset THEN NULL ELSE t.next_action_date END,
     assignee_name    = CASE WHEN p_event = 'incaricato' THEN p_data->>'incaricato' ELSE t.assignee_name END,
-    sistema          = CASE WHEN p_event = 'impianto_indicato' THEN p_data->>'sistema' ELSE t.sistema END,
     handler          = CASE WHEN p_event = 'passata' THEN p_data->>'handler' ELSE t.handler END,
     group_id         = CASE WHEN p_event = 'collegata' THEN (p_data->>'group_id')::uuid
                             WHEN p_event = 'scollegata' THEN NULL ELSE t.group_id END,

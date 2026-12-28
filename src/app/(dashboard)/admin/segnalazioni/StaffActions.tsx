@@ -13,7 +13,7 @@ const LABELS: Partial<Record<FormAction, string>> = {
 }
 
 /** Gli atti di una pratica: lo stesso aggiornamento per tutte le segnalazioni collegate. */
-export function StaffActions({ groupId, statuses, today }: { groupId: string; statuses: TicketStatus[]; today: string }) {
+export function StaffActions({ groupId, statuses }: { groupId: string; statuses: TicketStatus[] }) {
   const [open, setOpen] = useState<FormAction | null>(null)
   const { run, error, isPending, clear } = useAct(async (action, input) => {
     const r = await actOnGroup({ groupId, action, ...input })
@@ -34,8 +34,8 @@ export function StaffActions({ groupId, statuses, today }: { groupId: string; st
           </Button>
         ))}
       </div>
-      {open && <ActForm key={open} action={open} today={today} error={error} isPending={isPending} onCancel={() => { clear(); setOpen(null) }} onSubmit={input => run(open, input, () => setOpen(null))} />}
-      {error && !open && <p role="alert" className="text-sm text-status-overdue">{error}</p>}
+      {open && <ActForm key={open} action={open} error={error} isPending={isPending} onCancel={() => { clear(); setOpen(null) }} onSubmit={input => run(open, input, () => setOpen(null))} />}
+      {error && !open && <p role="alert" className="text-[15px] leading-normal text-status-overdue">{error}</p>}
     </div>
   )
 }

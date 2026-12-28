@@ -31,28 +31,27 @@ export function guessSistema(text: string): Sistema | null {
 }
 
 export function supplierNote(l: Pick<SupplierLink, 'sistema' | 'fromDocument'>): string {
-  return `${SISTEMA_LABELS[l.sistema]}. ${l.fromDocument ? 'Dalla dichiarazione di conformità, letta da CasaZero' : 'Scritta da voi'}`
+  return `${SISTEMA_LABELS[l.sistema]}${l.fromDocument ? ', dalla dichiarazione di conformità' : ''}`
 }
 
 /**
  * Se per quell'impianto c'è una ditta sola la si propone. Con due o più non si
  * sceglie al posto di nessuno: restano in cima all'elenco.
- * `declined` è quella che ha detto di non poter venire.
  */
-export function supplierChoices(input: { sistema: Sistema | null; here: SupplierLink[]; others: { name: string; phone: string | null }[]; declined: string | null }): {
+export function supplierChoices(input: { sistema: Sistema | null; here: SupplierLink[]; others: { name: string; phone: string | null }[] }): {
   suggested: SupplierChoice | null
   here: SupplierChoice[]
   others: SupplierChoice[]
 } {
   const choice = (l: SupplierLink): SupplierChoice => ({ name: l.name, phone: l.phone, note: supplierNote(l), documentUrl: l.documentUrl })
   const fits = input.sistema ? uniq(input.here.filter(l => l.sistema === input.sistema)) : []
-  const suggested = fits.length === 1 && fits[0].name !== input.declined ? fits[0] : null
-  const rest = uniq([...fits, ...input.here]).filter(l => l.name !== suggested?.name && l.name !== input.declined)
+  const suggested = fits.length === 1 ? fits[0] : null
+  const rest = uniq([...fits, ...input.here]).filter(l => l.name !== suggested?.name)
   const known = new Set(input.here.map(l => l.name))
   return {
     suggested: suggested && choice(suggested),
     here: rest.map(choice),
-    others: input.others.filter(o => !known.has(o.name) && o.name !== input.declined).map(o => ({ ...o, note: '', documentUrl: null })),
+    others: input.others.filter(o => !known.has(o.name)).map(o => ({ ...o, note: '', documentUrl: null })),
   }
 }
 

@@ -42,11 +42,11 @@ export function VisitPlanner({ today, who, whom, canPropose, common, initial, st
     <form className="space-y-4" aria-label="Quando si va" onSubmit={e => { e.preventDefault(); onSubmit(mode, { slots: shown, access, text: note ?? '' }) }}>
       {canPropose && (
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Come si decide l’orario">
-          {([['appuntamento_fissato', 'Orario già concordato', 'L’avete deciso insieme'], ['orari_proposti', 'Proponi un orario', `${who} sceglie tra uno, due o tre`]] as const).map(([m, title, sub]) => (
+          {([['orari_proposti', 'Proponi degli orari', `${who} ne sceglie uno`], ['appuntamento_fissato', 'Orario già concordato', 'L’avete deciso insieme']] as const).map(([m, title, sub]) => (
             <label key={m} className="flex-1 basis-52 rounded-lg border border-border bg-surface px-4 py-3 cursor-pointer has-[:checked]:border-brand-dark has-[:checked]:bg-brand-dark/6 has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-brand-dark/20">
               <input type="radio" name="modo" className="sr-only" checked={mode === m} onChange={() => setMode(m)} />
-              <span className="block text-sm font-medium text-neutral-900">{title}</span>
-              <span className="block text-sm text-neutral-600">{sub}</span>
+              <span className="block text-[15px] leading-normal font-medium text-neutral-900">{title}</span>
+              <span className="block text-[15px] leading-normal text-neutral-600">{sub}</span>
             </label>
           ))}
         </div>
@@ -54,7 +54,7 @@ export function VisitPlanner({ today, who, whom, canPropose, common, initial, st
       {shown.map((s, i) => (
         <fieldset key={i} className="min-w-0">
           {proposing && shown.length > 1 && (
-            <legend className="mb-2 text-sm text-neutral-600">
+            <legend className="mb-2 text-[15px] leading-normal text-neutral-600">
               {NAMES[i]}
               {i > 0 && <button type="button" className="ml-3 min-h-9 text-brand-dark underline underline-offset-2" onClick={() => setSlots(slots.filter((_, n) => n !== i))}>Togli</button>}
             </legend>
@@ -63,18 +63,18 @@ export function VisitPlanner({ today, who, whom, canPropose, common, initial, st
         </fieldset>
       ))}
       <div className="flex flex-wrap gap-x-5 gap-y-1">
-        {proposing && slots.length < MAX_SLOTS && <button type="button" className="min-h-11 lg:min-h-9 text-sm font-medium text-brand-dark underline underline-offset-2" onClick={() => setSlots([...slots, { ...slots[slots.length - 1], data: '' }])}>Aggiungi un altro orario</button>}
-        {note === null && <button type="button" className="min-h-11 lg:min-h-9 text-sm font-medium text-brand-dark underline underline-offset-2" onClick={() => setNote('')}>Aggiungi una nota</button>}
+        {proposing && slots.length < MAX_SLOTS && <button type="button" className="min-h-11 lg:min-h-9 text-[15px] leading-normal font-medium text-brand-dark underline underline-offset-2" onClick={() => setSlots([...slots, { ...slots[slots.length - 1], data: '' }])}>Aggiungi un altro orario</button>}
+        {note === null && <button type="button" className="min-h-11 lg:min-h-9 text-[15px] leading-normal font-medium text-brand-dark underline underline-offset-2" onClick={() => setNote('')}>Aggiungi una nota</button>}
       </div>
       {note !== null && <div className="max-w-xl"><Label htmlFor="nota-visita">Nota per il residente</Label><Input id="nota-visita" autoFocus maxLength={300} value={note} onChange={e => setNote(e.target.value)} placeholder="Per esempio: serve libero il mobile del bagno" /></div>}
       {!proposing && canPropose && (
-        <label className="flex items-center gap-3 min-h-11 lg:min-h-0 text-sm text-neutral-900 cursor-pointer">
+        <label className="flex items-center gap-3 min-h-11 lg:min-h-0 text-[15px] leading-normal text-neutral-900 cursor-pointer">
           <input type="checkbox" className="w-4 h-4 accent-brand-dark" checked={access} onChange={e => setAccess(e.target.checked)} />
           Serve qualcuno in casa
         </label>
       )}
-      <p className="text-sm text-neutral-600">{hint}</p>
-      {error && <p role="alert" className="text-sm text-status-overdue">{error}</p>}
+      <p className="text-[15px] leading-normal text-neutral-600">{hint}</p>
+      {error && <p role="alert" className="text-[15px] leading-normal text-status-overdue">{error}</p>}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={isPending || !ready}>{isPending ? 'Salvo…' : proposing ? `Manda ${whom}` : 'Salva la visita'}</Button>
         {onCancel && <Button type="button" variant="ghost" disabled={isPending} onClick={onCancel}>Annulla</Button>}

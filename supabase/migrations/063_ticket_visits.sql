@@ -59,7 +59,7 @@ CREATE POLICY "ticket_reminders: legge solo chi segue la segnalazione"
 ALTER TABLE public.ticket_events DROP CONSTRAINT ticket_events_event_type_check;
 ALTER TABLE public.ticket_events ADD CONSTRAINT ticket_events_event_type_check CHECK (event_type IN (
   'creata', 'presa_in_carico', 'appuntamento_fissato', 'risolta',
-  'respinta', 'confermata', 'riaperta', 'impianto_indicato',
+  'respinta', 'confermata', 'riaperta',
   'incaricato', 'prossima_azione', 'passata', 'collegata', 'scollegata',
   'orari_proposti', 'proposta_ritirata', 'orario_scelto', 'orario_alternativo', 'richiamata_chiesta',
   'alternativa_accettata', 'visita_annullata', 'visita_saltata', 'lavoro_parziale',
@@ -67,7 +67,7 @@ ALTER TABLE public.ticket_events ADD CONSTRAINT ticket_events_event_type_check C
   'promemoria_impostato', 'promemoria_modificato', 'promemoria_completato', 'promemoria_annullato'
 ));
 ALTER TABLE public.ticket_events ADD COLUMN internal boolean GENERATED ALWAYS AS (event_type IN (
-  'impianto_indicato', 'collegata', 'scollegata',
+  'collegata', 'scollegata',
   'promemoria_impostato', 'promemoria_modificato', 'promemoria_completato', 'promemoria_annullato'
 )) STORED;
 
@@ -84,7 +84,7 @@ CREATE POLICY "ticket_events: gli interni solo a chi li ha scritti"
 -- Stessa firma della 061. Torna false, senza scrivere, se nel frattempo la
 -- situazione e' cambiata o se l'atto non e' possibile adesso.
 -- p_data: testo, data, fascia, fasce, rispondi_entro, presenza, incaricato,
--- azione, sistema, handler, group_id. visita_vista e' la situazione della
+-- azione, handler, group_id. visita_vista e' la situazione della
 -- visita che la persona aveva davanti: si confronta e non si conserva.
 CREATE OR REPLACE FUNCTION public.czero_ticket_act(
   p_ticket_id uuid, p_event text, p_from text, p_to text,
@@ -135,7 +135,6 @@ BEGIN
                             WHEN p_event IN ('risolta', 'respinta', 'orari_proposti', 'appuntamento_fissato', 'prossima_azione') THEN false
                             ELSE t.reopened END,
     assignee_name    = CASE WHEN p_event = 'incaricato' THEN v_data->>'incaricato' ELSE t.assignee_name END,
-    sistema          = CASE WHEN p_event = 'impianto_indicato' THEN v_data->>'sistema' ELSE t.sistema END,
     handler          = CASE WHEN p_event = 'passata' THEN v_data->>'handler' ELSE t.handler END,
     group_id         = CASE WHEN p_event = 'collegata' THEN (v_data->>'group_id')::uuid
                             WHEN p_event = 'scollegata' THEN NULL ELSE t.group_id END,

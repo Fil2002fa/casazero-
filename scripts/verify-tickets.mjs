@@ -42,7 +42,9 @@ eq('la visita non sparisce dietro un aggiornamento più vicino', T.residentLine(
 const slot = { data: '2026-12-29', dalle: '09:00', alle: '11:00' }
 const prop = { visit_state: 'proposta', visit_slots: [slot], visit_reply_by: '2026-12-28' }
 eq('gruppi della visita', [prop, { ...prop, visit_reply_by: '2026-12-23' }, { visit_state: 'alternativa', visit_slots: [slot] }, conf, { ...conf, appointment_date: '2026-12-24' }, { visit_state: 'da_riprogrammare' }, { reopened: true }].map(x => T.queueKey(w(x), T0)), ['in_corso', 'da_fare', 'da_fare', 'in_corso', 'da_fare', 'da_fare', 'da_fare'])
-eq('il promemoria riporta in evidenza', ['2026-12-23', '2026-12-24', '2026-12-28'].map(due_date => T.queueKey(w({ reminder: { text: 'Chiamare', due_date } }), T0)), ['in_ritardo', 'da_fare', 'in_corso'])
+eq('il promemoria riporta in evidenza', ['2026-12-23', '2026-12-24', '2026-12-28'].map(due_date => T.queueKey(w({ reminder: { text: 'Chiamare', due_date } }), T0)), ['da_fare', 'da_fare', 'in_corso'])
+eq('il promemoria non copre lo stato', T.staffView(w({ ...conf, reminder: { text: 'Chiamare', due_date: '2026-12-24' } }), T0), { queue: 'da_fare', text: 'Visita mercoledì 30 dicembre, dalle 9 alle 11', when: '2026-12-30' })
+eq('come si legge il promemoria', ['2026-12-23', '2026-12-24', '2026-12-25', '2026-12-28'].map(due_date => T.reminderView({ text: 'x', due_date }, T0)).map(v => [v.day, v.late]), [['Mercoledì 23 dicembre', true], ['Oggi', false], ['Domani', false], ['Lunedì 28 dicembre', false]])
 eq('chiusa senza intervento: né proposta né visita futura', [prop, conf, { ...conf, appointment_date: '2026-12-24' }, {}].map(x => T.closeBlock(w(x), T0) === null), [false, false, true, true])
 eq('lavoro già fatto: anche prima della visita', [prop, conf].map(x => T.closeBlock(w(x), T0, 'risolta') === null), [false, true])
 const s2 = { ...slot, data: '2026-12-30' }, s3 = { ...slot, data: '2026-12-31' }, s4 = { ...slot, dalle: '15:00', alle: '16:00' }
@@ -59,8 +61,8 @@ eq('ora scritta a mano', ['9', '930', '18.30', '18:30', '25', 'boh', ''].map(V.r
 eq('ditta: telefono facoltativo e ripulito', [T.parseStaffAction('incaricato', { text: ' Rossi  Srl ', phone: '333 / 123-4567' }, T0), T.parseStaffAction('incaricato', { text: 'R' }, T0).ok], [{ ok: true, data: { incaricato: 'Rossi Srl', telefono: '333 1234567' } }, false])
 eq('impianto capito dal testo', ['Perde il lavandino', 'La presa non funziona', 'La finestra non chiude', 'Termosifone freddo', 'Boh'].map(S.guessSistema), ['idrico_sanitario', 'elettrico', 'finiture', 'termico', null])
 const L = (name, sistema) => ({ name, phone: null, sistema, fromDocument: false, documentUrl: null })
-const pick = (here, declined = null) => { const c = S.supplierChoices({ sistema: 'elettrico', here, others: [{ name: 'Zeta', phone: null }, { name: 'A', phone: null }], declined }); return [c.suggested?.name ?? null, c.here.map(x => x.name), c.others.map(x => x.name)] }
-eq('una ditta sola si propone, due no, chi non può esce', [pick([L('A', 'elettrico'), L('B', 'gas')]), pick([L('A', 'elettrico'), L('B', 'elettrico')]), pick([L('A', 'elettrico'), L('B', 'gas')], 'A')], [['A', ['B'], ['Zeta']], [null, ['A', 'B'], ['Zeta']], [null, ['B'], ['Zeta']]])
+const pick = here => { const c = S.supplierChoices({ sistema: 'elettrico', here, others: [{ name: 'Zeta', phone: null }, { name: 'A', phone: null }] }); return [c.suggested?.name ?? null, c.here.map(x => x.name), c.others.map(x => x.name)] }
+eq('una ditta sola si propone, due no', [pick([L('A', 'elettrico'), L('B', 'gas')]), pick([L('A', 'elettrico'), L('B', 'elettrico')])], [['A', ['B'], ['Zeta']], [null, ['A', 'B'], ['Zeta']]])
 eq('il residente sposta solo prima della visita', ['confermata', 'da_verificare', 'proposta', 'nessuna'].map(v => V.canResidentDo('orario_alternativo', v, true, false)), [true, false, true, false])
 eq('niente cambio se non serve la sua presenza', V.canResidentDo('orario_alternativo', 'confermata', false, false), false)
 eq('mezzanotte italiana', V.nowIT(new Date('2026-12-24T23:05:00Z')), '2026-12-25T00:05')
@@ -69,7 +71,7 @@ eq('chi segue e chi guarda', [['impresa', 'super_admin'], ['impresa', 'admin'], 
 eq('respinta senza motivo rifiutata', T.parseStaffAction('respinta', { text: 'no' }, T0).ok, false)
 eq('prossima azione nel passato rifiutata', T.parseStaffAction('prossima_azione', { text: 'Chiamare', date: '2026-12-23' }, T0).ok, false)
 eq('prossima azione valida', T.parseStaffAction('prossima_azione', { text: ' Chiamare  il\nsig. Rossi ', date: '2026-12-28' }, T0), { ok: true, data: { azione: 'Chiamare il sig. Rossi', data: '2026-12-28' } })
-eq('eventi interni nascosti al residente', T.residentEvents([{ event_type: 'creata' }, { event_type: 'collegata' }, { event_type: 'impianto_indicato' }, { event_type: 'promemoria_impostato' }, { event_type: 'incaricato' }, { event_type: 'novita_vista' }, { event_type: 'risolta' }]).length, 2)
+eq('eventi interni nascosti al residente', T.residentEvents([{ event_type: 'creata' }, { event_type: 'collegata' }, { event_type: 'promemoria_impostato' }, { event_type: 'incaricato' }, { event_type: 'novita_vista' }, { event_type: 'risolta' }]).length, 2)
 eq('stato per il residente', T.ticketStatusView({ status: 'risolta', has_resident: true, confirmed_at: null }, 'residente', T0).label, 'Serve la tua conferma')
 eq('ora italiana, inverno e estate', [T.formatInstantIT('2026-12-24T23:30:00Z'), T.formatInstantIT('2026-07-01T10:00:00Z')], ['25 dic 2026, 00:30', '1 lug 2026, 12:00'])
 if (failed) { console.error(`${failed} casi divergenti`); process.exit(1) }

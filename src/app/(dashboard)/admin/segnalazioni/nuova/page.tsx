@@ -28,7 +28,7 @@ export default async function RegistraRichiestaPage({ searchParams }: { searchPa
         description="Ti hanno chiamato o scritto? Mettila qui, così non si perde. Il residente la trova nel portale."
       />
       {error || residences.length === 0
-        ? <p role="alert" className="bg-surface rounded-xl border border-border p-6 text-sm">{error ? 'Non è stato possibile caricare le residenze. Riprova tra poco.' : 'Non ci sono ancora unità su cui registrare una richiesta.'}</p>
+        ? <p role="alert" className="bg-surface rounded-xl border border-border p-6 text-[15px] leading-normal">{error ? 'Non è stato possibile caricare le residenze. Riprova tra poco.' : 'Non ci sono ancora unità su cui registrare una richiesta.'}</p>
         : <RegisterForm residences={residences} commonOnly={!isBuilder} initialUnit={unita} />}
     </div>
   )

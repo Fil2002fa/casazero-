@@ -9,7 +9,7 @@ import { buttonVariants } from '@/components/ui/Button'
 import { pluralize } from '@/lib/pluralize'
 import { canHandle, needsStaff, queueKey, sortQueue } from '@/lib/tickets'
 import { residentNames } from '@/lib/tickets.server'
-import { dayLongIT, nowIT } from '@/lib/ticket-visits'
+import { nowIT } from '@/lib/ticket-visits'
 import { TicketTable } from './TicketTable'
 import { TICKET_LIST_SELECT, toListRow, toTableRow, type TicketListRow } from './rows'
 
@@ -51,7 +51,7 @@ export default async function SegnalazioniDashboardPage({ searchParams }: { sear
   // Un elenco solo, diviso in chi aspetta te e chi no: contatore di menu e "Da fare" usano la stessa regola.
   const sections = (filter === 'aperte'
     ? [
-        { title: `Da fare oggi, ${dayLongIT(now)}`, rows: listed.filter(t => needsStaff(queueKey(t, now))) },
+        { title: 'Da fare oggi', rows: listed.filter(t => needsStaff(queueKey(t, now))) },
         { title: 'In corso', rows: listed.filter(t => !needsStaff(queueKey(t, now))) },
       ]
     : [{ title: filter === 'chiuse' ? 'Chiuse' : isBuilder ? 'Seguite dall’amministratore' : 'Seguite dall’impresa', rows: listed }]
@@ -85,7 +85,7 @@ export default async function SegnalazioniDashboardPage({ searchParams }: { sear
       />
 
       {error ? (
-        <p role="alert" className="bg-surface rounded-xl border border-border p-6 text-sm text-neutral-900">
+        <p role="alert" className="bg-surface rounded-xl border border-border p-6 text-[15px] leading-normal text-neutral-900">
           Non è stato possibile caricare le segnalazioni. Riprova tra poco.
         </p>
       ) : (
@@ -104,8 +104,8 @@ export default async function SegnalazioniDashboardPage({ searchParams }: { sear
           </div>
 
           {residences.length > 1 && (
-            <nav aria-label="Filtra per residenza" className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-              <span className="text-[13px] font-medium text-neutral-500">Residenza</span>
+            <nav aria-label="Filtra per residenza" className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[15px] leading-normal">
+              <span className="text-sm font-medium text-neutral-500">Residenza</span>
               {[['', 'Tutte'] as const, ...residences].map(([id, name]) => (
                 <Link
                   key={id || 'tutte'} href={href(filter, id || undefined)} aria-current={(residenceId ?? '') === id ? 'true' : undefined}
@@ -120,14 +120,14 @@ export default async function SegnalazioniDashboardPage({ searchParams }: { sear
 
           {groups.length > 0 && (
             <section aria-label="Pratiche aperte">
-              <h2 className="text-lg font-semibold text-text-primary mb-3">Pratiche aperte</h2>
+              <h2 className="text-xl font-semibold tracking-tight text-brand-dark mb-3">Pratiche aperte</h2>
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {groups.map(g => (
                   <Link key={g.id} href={`/admin/segnalazioni/pratiche/${g.id}`} className="flex items-center gap-3 bg-surface rounded-xl border border-border p-4 hover:bg-background transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand-dark/20">
                     <FolderKanban className="w-4 h-4 text-text-secondary flex-shrink-0" strokeWidth={1.6} aria-hidden="true" />
                     <span className="min-w-0">
-                      <span className="block text-sm font-medium text-text-primary break-words">{g.title}</span>
-                      <span className="block text-xs text-text-secondary mt-0.5">{pluralize(g.open, 'segnalazione aperta', 'segnalazioni aperte')}</span>
+                      <span className="block text-[15px] leading-normal font-medium text-text-primary break-words">{g.title}</span>
+                      <span className="block text-sm text-text-secondary mt-0.5">{pluralize(g.open, 'segnalazione aperta', 'segnalazioni aperte')}</span>
                     </span>
                   </Link>
                 ))}
@@ -137,13 +137,13 @@ export default async function SegnalazioniDashboardPage({ searchParams }: { sear
 
           {sections.length > 0 ? sections.map(x => (
             <section key={x.title}>
-              <h2 className="text-lg font-semibold text-text-primary mb-3">{x.title} ({x.rows.length})</h2>
-              <TicketTable rows={x.rows.map(t => toTableRow(t, now))} label={x.title} />
+              <h2 className="text-xl font-semibold tracking-tight text-brand-dark mb-3">{x.title} <span className="ml-1 font-normal text-neutral-600">{x.rows.length}</span></h2>
+              <TicketTable rows={x.rows.map(t => toTableRow(t, now))} label={x.title} reminders={filter === 'aperte'} />
             </section>
           )) : (
             <div className="bg-surface rounded-xl border border-border px-6 py-12 text-center">
-              <p className="text-sm font-medium text-neutral-900">{all.length === 0 ? 'Ancora nessuna segnalazione' : 'Niente qui'}</p>
-              <p className="text-sm text-neutral-500 mt-1">
+              <p className="text-[15px] leading-normal font-medium text-neutral-900">{all.length === 0 ? 'Ancora nessuna segnalazione' : 'Niente qui'}</p>
+              <p className="text-[15px] leading-normal text-neutral-500 mt-1">
                 {all.length === 0
                   ? 'Quando un residente segnala un problema lo trovi qui. Se ti chiamano al telefono, registra tu la richiesta.'
                   : filter === 'aperte' ? 'Nessuna segnalazione aperta.' : 'Nessuna segnalazione in questo gruppo.'}
