@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import Image from 'next/image'
-import { ChevronRight } from 'lucide-react'
+import { ArrowRight, BookOpen, CalendarDays, ChevronRight, CircleCheck, FileText, FolderOpen, MapPin, MessageSquareText, Plus, Wrench, type LucideIcon } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { requireProfile, getUser } from '@/lib/auth'
 import type { ObligationType } from '@/types/database'
@@ -8,14 +8,14 @@ import { formatDateIT } from '@/lib/formatDate'
 import { formatUnitLabel } from '@/lib/formatUnitLabel'
 import { normalizeEmbed } from '@/lib/postgrest-embed'
 import { buildGreeting } from '@/lib/greeting'
-import { countLater, isDueThisWeek, summarizeHome, upcomingItems } from '@/lib/home-summary'
+import { isDueThisWeek, summarizeHome, upcomingItems } from '@/lib/home-summary'
 import { getActiveMembership } from '@/lib/resident-unit'
 import { loadResidenceDocumentRows } from '@/lib/document-rows.server'
-import { groupHomeDocuments, homeDocumentTitle } from '@/lib/home-documents'
-import { residenceInitials, usablePhotoUrl } from '@/lib/home-card'
-import { TICKET_SELECT, awaitsConfirmation, isOpenTicket, residentLines, residentTurn, showsToday, ticketHeadline, type TicketRow } from '@/lib/tickets'
-import { nowIT } from '@/lib/ticket-visits'
-import styles from './home.module.css'
+import { displayDate, groupHomeDocuments, homeDocumentTitle } from '@/lib/home-documents'
+import { usablePhotoUrl } from '@/lib/home-card'
+import { TICKET_SELECT, awaitsConfirmation, isOpenTicket, residentLines, residentTurn, ticketHeadline, todayRows, type TicketRow } from '@/lib/tickets'
+import { dateLongIT, dayLongIT, nowIT } from '@/lib/ticket-visits'
+import styles from './home-page.module.css'
 import {
   isCountable, isAwaitingDelivery, resolveCompletionMode, todayISO,
   LIVE_STATUS_FIELDS, LIVE_STATUS_TEMPLATE_FIELDS, type LiveStatusItem,
@@ -39,22 +39,29 @@ type ItemRow = LiveStatusItem & {
     | null
 }
 
-/** Un titolo, due righe e la strada per vedere tutto. Sul telefono restano titolo e strada. */
-function Shelf({ href, title, sub, empty, children }: { href: string; title: string; sub: string; empty: string; children: React.ReactNode[] }) {
+type Task = { key: string; href: string; icon: LucideIcon; title: string; detail: string; action: string; tone?: 'ask' | 'late' }
+
+function TaskRow({ t }: { t: Task }) {
+  const Icon = t.icon
   return (
-    <section className={styles.shelf} aria-label={title}>
-      <Link href={href} className={styles.shelfHead}>
-        <span className={styles.shelfText}>
-          <span className={styles.shelfTitle}>{title}</span>
-          <span className={styles.shelfSub}>{sub}</span>
-        </span>
-        <span className={styles.shelfAll}>Vedi tutto</span>
-        <ChevronRight size={18} className={styles.shelfGo} aria-hidden="true" />
-      </Link>
-      <div className={styles.shelfRows}>{children.length > 0 ? children : <p className={styles.shelfEmpty}>{empty}</p>}</div>
-    </section>
+    <div className={`${styles.task} ${t.tone === 'late' ? styles.taskLate : ''}`}>
+      <span className={styles.taskIcon} aria-hidden="true"><Icon size={22} strokeWidth={1.8} /></span>
+      <div className={styles.taskText}>
+        <strong>{t.title}</strong>
+        <span className={`${styles.clamp} ${t.tone === 'late' ? styles.late : ''}`}>{t.detail}</span>
+      </div>
+      <Link href={t.href} className={`${styles.button} ${t.tone === 'ask' ? styles.primary : ''}`} aria-label={`${t.action}: ${t.title}`}>{t.action}</Link>
+    </div>
   )
 }
+
+function CardHead({ title, icon: Icon, children }: { title: string; icon: LucideIcon; children?: React.ReactNode }) {
+  return <div className={styles.cardHead}><h2><Icon size={23} strokeWidth={1.8} aria-hidden="true" />{title}</h2>{children}</div>
+}
+
+const More = ({ href, label, what }: { href: string; label: string; what: string }) => (
+  <Link href={href} className={styles.more} aria-label={`${label}: ${what}`}>{label}<ArrowRight size={18} aria-hidden="true" /></Link>
+)
 
 export default async function HomePage() {
   const profile = await requireProfile()
@@ -70,7 +77,7 @@ export default async function HomePage() {
   } | null
 
   // Perimetro esplicito (mia unità + parti comuni), oltre alla RLS.
-    // Voci del piano (card verde e In arrivo): si scarta in SQL solo ciò che non può mai esserlo
+    // Voci del piano (oggi e linea delle manutenzioni): si scarta in SQL solo ciò che non può mai esserlo
     // (completata, esclusa dal piano) e si deriva lo stato in JS con
     // isOverdueLive/isInCorso. Filtrare su status IN ('scaduta','in_corso')
     // qui darebbe un conteggio stale: quel campo lo avanza solo il cron.
@@ -92,8 +99,8 @@ export default async function HomePage() {
   const items = ((rawUrgent ?? []) as unknown as ItemRow[]).filter(i => i.unit_id !== null)
   const summary = summarizeHome(items, today)
   const top = summary.top && isDueThisWeek(summary.top, today) ? summary.top : null
-  const later = countLater(items, today)
-  const upcoming = upcomingItems(items, today, top?.item.id ?? null, 2)
+  // La linea delle manutenzioni: cinque voci datate, le scadute per prime. Mai un consiglio (upcomingItems li esclude).
+  const upcoming = upcomingItems(items, today, null, 5)
   const next = upcomingItems(items, today, null, 1)[0] ?? null
 
   // Piano non partito: la data di consegna non è registrata.
@@ -133,9 +140,22 @@ export default async function HomePage() {
   const openTickets = ((ticketsResult.data ?? []) as TicketRow[])
     .filter(t => isOpenTicket(t.status) || awaitsConfirmation(t))
     .sort((a, b) => Number(residentTurn(b, now)) - Number(residentTurn(a, now)))
-  // Una segnalazione sta in un posto solo: in "oggi" se c'è una visita o tocca al residente, altrimenti sotto.
-  const todayTickets = openTickets.filter(t => showsToday(t, now))
-  const otherTickets = openTickets.filter(t => !showsToday(t, now))
+  // L'anno si scrive solo quando non è quello in corso.
+  const dayOf = (iso: string | null) => dateLongIT(iso).replace(` ${now.slice(0, 4)}`, '')
+
+  // Prima quello che si chiede, poi la manutenzione, poi le visite già fissate.
+  const fromTickets = openTickets.flatMap(t => todayRows(t, now).map((r, i): Task & { kind: 'ask' | 'visit' } => ({
+    key: `${t.id}-${i}`, href: `/segnalazioni/${t.id}`, kind: r.kind, icon: r.kind === 'ask' ? MessageSquareText : CalendarDays,
+    title: r.title, detail: r.detail, action: r.action, tone: r.kind === 'ask' ? 'ask' : undefined,
+  })))
+  const tasks: Task[] = [
+    ...fromTickets.filter(r => r.kind === 'ask'),
+    ...(top ? [{
+      key: top.item.id, href: `/manutenzioni/${top.item.id}`, icon: Wrench, title: top.item.maintenance_templates?.title ?? 'Manutenzione', action: 'Dettagli',
+      detail: `${top.overdue ? 'Manutenzione scaduta il' : 'Manutenzione da fare entro il'} ${dayOf(top.item.next_due_date)}`, tone: top.overdue ? 'late' as const : undefined,
+    }] : []),
+    ...fromTickets.filter(r => r.kind === 'visit'),
+  ]
   const recentDocs = groupHomeDocuments(docsResult.docs).slice(0, 2)
   const works = ((fascicolo.data ?? []) as unknown as { id: string; completed_at: string; maintenance_items: unknown }[]).map(c => ({
     id: c.id, date: c.completed_at,
@@ -146,106 +166,101 @@ export default async function HomePage() {
   const photoUrl      = usablePhotoUrl(unit?.residences?.photo_url)
   const address       = unit?.residences?.address?.trim() || null
   const greeting      = buildGreeting(profile.full_name, user?.email, new Date())
-  const quiet         = !top && todayTickets.length === 0
+  const quiet         = tasks.length === 0
+  const place         = [address, unit ? formatUnitLabel(unit.label) : null].filter(Boolean).join(' · ')
+  const todayLabel    = dayLongIT(now)
 
   return (
-    <div className={`${styles.home} pb-safe`}>
-      <header className={styles.hello}>
-        {photoUrl ? (
-          <div className={styles.helloPhoto}>
-            {/* Elemento LCP della home: next/image + priority. */}
-            <Image src={photoUrl} alt={residenceName} fill sizes="(min-width: 1024px) 190px, 92px" priority className="object-cover" />
-          </div>
-        ) : <div className={`${styles.helloPhoto} ${styles.helloInitials}`} aria-hidden="true">{residenceInitials(residenceName)}</div>}
-        <div className={styles.helloText}>
-          <h1 className={styles.helloTitle}>{greeting.name ? `${greeting.word}, ${greeting.name}` : greeting.word}</h1>
-          <p>{residenceName}{unit ? `, ${formatUnitLabel(unit.label)}` : ''}</p>
-          {address && <p className={styles.helloAddress}>{address}</p>}
-          {!unit && <p>Nessuna unità associata</p>}
-        </div>
+    <div className={`${styles.page} pb-safe`}>
+      <header className={styles.head}>
+        <h1>{greeting.name ? `${greeting.word}, ${greeting.name}` : greeting.word}</h1>
+        <p className={styles.date}><CalendarDays size={19} strokeWidth={1.8} aria-hidden="true" />{todayLabel.charAt(0).toUpperCase() + todayLabel.slice(1)} {now.slice(0, 4)}</p>
       </header>
 
-      <section className={styles.today} aria-label="La tua casa, oggi">
-        <h2>La tua casa, oggi</h2>
-        {top && (
-          <Link href={`/manutenzioni/${top.item.id}`} className={styles.todayRow}>
-            <span className={styles.todayText}>
-              <strong>{top.item.maintenance_templates?.title ?? 'Manutenzione'}</strong>
-              {top.item.next_due_date && <span className={top.overdue ? styles.todayLate : undefined}>{top.overdue ? `Scaduta il ${formatDateIT(top.item.next_due_date)}` : `Entro il ${formatDateIT(top.item.next_due_date)}`}</span>}
-            </span>
-            <span className={styles.todayGo}>Apri</span>
-          </Link>
-        )}
-        {todayTickets.slice(0, 3).map(t => {
-          const { main, ask } = residentLines(t, now)
-          return (
-            <Link key={t.id} href={`/segnalazioni/${t.id}`} className={styles.todayRow}>
-              <span className={styles.todayText}>
-                <strong>{ticketHeadline(t)}</strong>
-                {main && <span>{main}</span>}
-                {ask && <span className={styles.todayAsk}>{ask}</span>}
-              </span>
-              <span className={styles.todayGo}>{ask ? 'Rispondi' : 'Vedi'}</span>
-            </Link>
-          )
-        })}
-        {quiet && (
-          <div className={styles.todayRow}>
-            <span className={styles.todayText}>
-              <strong>Nessuna attività per te oggi</strong>
-              <span>
-                {planError ? 'Il piano di manutenzione non si carica in questo momento.'
-                  : awaitingDelivery ? 'Il piano di manutenzione parte dalla consegna della casa.'
-                  : next?.item.next_due_date ? `Prossima manutenzione: ${next.item.maintenance_templates?.title ?? 'Manutenzione'}, ${formatDateIT(next.item.next_due_date)}.`
-                  : 'Non ci sono manutenzioni in programma.'}
-              </span>
-            </span>
+      <div className={`${styles.card} ${styles.hero}`}>
+        <section className={styles.today} aria-label="La tua casa, oggi">
+          <h2>La tua casa, oggi</h2>
+          {tasks.slice(0, 4).map(t => <TaskRow key={t.key} t={t} />)}
+          {tasks.length > 4 && <More href="/segnalazioni" label="Vedi anche le altre" what="segnalazioni" />}
+          {quiet && (
+            <div className={styles.task}>
+              <span className={styles.taskIcon} aria-hidden="true"><CircleCheck size={22} strokeWidth={1.8} /></span>
+              <div className={styles.taskText}>
+                <strong>Niente da fare oggi</strong>
+                <span>
+                  {planError ? 'Il piano di manutenzione non si carica in questo momento.'
+                    : awaitingDelivery ? 'Il piano di manutenzione parte dalla consegna della casa.'
+                    : next?.item.next_due_date ? `Prossima manutenzione: ${next.item.maintenance_templates?.title ?? 'Manutenzione'}, ${dateLongIT(next.item.next_due_date)}.`
+                    : 'Non ci sono manutenzioni in programma.'}
+                </span>
+              </div>
+            </div>
+          )}
+        </section>
+        {/* Senza foto restano nome e indirizzo su fondo chiaro: nessun disegno, nessun segnaposto. */}
+        <section className={`${styles.house} ${photoUrl ? styles.withPhoto : ''}`} aria-label="La tua casa">
+          {photoUrl && <Image src={photoUrl} alt={`Foto di ${residenceName}`} fill sizes="(min-width: 1024px) 45vw, 100vw" priority className="object-cover" />}
+          <div className={styles.houseText}>
+            <strong>{residenceName}</strong>
+            {place ? <span><MapPin size={17} strokeWidth={1.8} aria-hidden="true" />{place}</span> : !unit && <span>Nessuna unità associata</span>}
           </div>
-        )}
-      </section>
-
-      <div className={styles.shelves}>
-        <Shelf href="/manutenzioni" title="Manutenzioni" sub={summary.overdue > 0 ? `${summary.overdue} da fare, ${later} in arrivo` : `${later} in arrivo`} empty="Niente in programma.">
-          {upcoming.map(({ item: i, state }) => (
-            <Link key={i.id} href={`/manutenzioni/${i.id}`} className={styles.shelfRow}>
-              <span>{i.maintenance_templates?.title ?? 'Manutenzione'}</span>
-              <span className={state === 'scaduta' ? styles.shelfLate : styles.shelfNote}>{state === 'scaduta' ? 'Scaduta' : i.next_due_date ? formatDateIT(i.next_due_date) : 'Da definire'}</span>
-            </Link>
-          ))}
-        </Shelf>
-        <Shelf href="/documenti" title="Documenti" sub="Manuali, garanzie, planimetrie" empty={docsResult.error ? 'Non si caricano in questo momento.' : 'Compariranno qui appena caricati.'}>
-          {recentDocs.map(({ key, latest: d }) => (
-            <Link key={key} href="/documenti" className={styles.shelfRow}>
-              <span title={d.file_name}>{homeDocumentTitle(d)}</span>
-              <span className={styles.shelfOpen}>Apri</span>
-            </Link>
-          ))}
-        </Shelf>
-        <Shelf href="/fascicolo" title="Fascicolo" sub={works[0] ? `Ultimo lavoro il ${formatDateIT(works[0].date.slice(0, 10))}` : 'I lavori fatti in casa'} empty={fascicolo.error ? 'Non si carica in questo momento.' : 'Ancora nessun lavoro registrato.'}>
-          {works.map(w => (
-            <Link key={w.id} href="/fascicolo" className={styles.shelfRow}>
-              <span>{w.title}</span>
-              <span className={styles.shelfNote}>{formatDateIT(w.date.slice(0, 10))}</span>
-            </Link>
-          ))}
-        </Shelf>
+        </section>
       </div>
 
-      <section className={styles.report} aria-label="Segnalazioni">
-        <div className={styles.reportHead}>
-          <div>
-            <h2>Qualcosa non va in casa?</h2>
-            <p>Scrivilo e allega una foto.</p>
-          </div>
-          <Link href="/segnalazioni/nuova" className={styles.reportButton}>Segnala un problema</Link>
-        </div>
-        {otherTickets.slice(0, 3).map(t => (
-          <Link key={t.id} href={`/segnalazioni/${t.id}`} className={styles.reportRow}>
-            <span>{ticketHeadline(t)}</span>
-            <span className={styles.shelfNote}>{residentLines(t, now).main}</span>
+      <section className={`${styles.card} ${styles.pad}`} aria-label="Manutenzioni">
+        <CardHead title="Manutenzioni" icon={Wrench}><More href="/manutenzioni" label="Vedi tutte" what="Manutenzioni" /></CardHead>
+        {upcoming.length > 0 ? (
+          <ol className={styles.timeline}>
+            {upcoming.map(({ item: i, state }) => (
+              <li key={i.id}>
+                <Link href={`/manutenzioni/${i.id}`} className={`${styles.point} ${state === 'scaduta' ? styles.pointLate : ''}`}>
+                  <strong>{state === 'scaduta' ? `Scaduta il ${dayOf(i.next_due_date)}` : i.next_due_date ? dateLongIT(i.next_due_date) : 'Data da definire'}</strong>
+                  <span className={styles.clamp}>{i.maintenance_templates?.title ?? 'Manutenzione'}</span>
+                </Link>
+              </li>
+            ))}
+          </ol>
+        ) : <p className={styles.none}>{planError ? 'Il piano non si carica in questo momento.' : 'Niente in programma.'}</p>}
+      </section>
+
+      <div className={styles.duo}>
+        <section className={`${styles.card} ${styles.pad}`} aria-label="Documenti">
+          <CardHead title="Documenti" icon={FolderOpen}><More href="/documenti" label="Vedi tutti" what="Documenti" /></CardHead>
+          {recentDocs.length > 0 ? recentDocs.map(({ key, latest: d }) => (
+            <Link key={key} href={`/documenti?apri=${encodeURIComponent(d.id)}`} className={styles.row}>
+              <FileText size={19} strokeWidth={1.8} aria-hidden="true" />
+              <span className={styles.rowText}><span title={d.file_name}>{homeDocumentTitle(d)}</span><small>{formatDateIT(displayDate(d))}</small></span>
+              <ChevronRight size={18} aria-hidden="true" />
+            </Link>
+          )) : <p className={styles.none}>{docsResult.error ? 'Non si caricano in questo momento.' : 'Compariranno qui appena caricati.'}</p>}
+        </section>
+
+        <section className={`${styles.card} ${styles.pad}`} aria-label="Fascicolo">
+          <CardHead title="Fascicolo dei lavori" icon={BookOpen}>{works.length > 0 && <More href="/fascicolo" label="Vedi tutto" what="Fascicolo" />}</CardHead>
+          {works.length > 0 ? works.map(w => (
+            <Link key={w.id} href="/fascicolo" className={styles.row}>
+              <span className={styles.rowText}><span>{w.title}</span><small>{formatDateIT(w.date.slice(0, 10))}</small></span>
+              <ChevronRight size={18} aria-hidden="true" />
+            </Link>
+          )) : (
+            <p className={styles.none}>
+              {fascicolo.error ? 'Non si carica in questo momento.' : <><strong>Nessun lavoro registrato</strong>Qui trovi le manutenzioni che segni come fatte e le ricevute che alleghi.</>}
+            </p>
+          )}
+        </section>
+      </div>
+
+      <section className={`${styles.card} ${styles.pad}`} aria-label="Segnalazioni">
+        <CardHead title="Segnalazioni" icon={MessageSquareText}>
+          <Link href="/segnalazioni/nuova" className={`${styles.button} ${styles.primary}`}><Plus size={18} aria-hidden="true" />Segnala un problema</Link>
+        </CardHead>
+        {openTickets.length > 0 ? openTickets.slice(0, 3).map(t => (
+          <Link key={t.id} href={`/segnalazioni/${t.id}`} className={styles.row}>
+            <span className={styles.rowText}><span>{ticketHeadline(t)}</span><small>{residentLines(t, now).main ?? residentLines(t, now).ask}</small></span>
+            <ChevronRight size={18} aria-hidden="true" />
           </Link>
-        ))}
-        <Link href="/segnalazioni" className={styles.reportAll}>Tutte le segnalazioni</Link>
+        )) : <p className={styles.none}>{ticketsResult.error ? 'Non si caricano in questo momento.' : 'Nessuna segnalazione aperta. Se qualcosa non va, scrivilo e allega una foto.'}</p>}
+        <More href="/segnalazioni" label="Tutte le segnalazioni" what="aperte e chiuse" />
       </section>
     </div>
   )

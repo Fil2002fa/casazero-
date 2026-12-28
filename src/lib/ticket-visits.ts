@@ -28,6 +28,12 @@ export function dayLongIT(iso: string | null | undefined): string {
   return `${GIORNI[d.getUTCDay()]} ${d.getUTCDate()} ${MESI[d.getUTCMonth()]}`
 }
 
+/** '2027-02-05' → '5 febbraio 2027'. */
+export function dateLongIT(iso: string | null | undefined): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? '')
+  return m && MESI[Number(m[2]) - 1] ? `${Number(m[3])} ${MESI[Number(m[2]) - 1]} ${m[1]}` : ''
+}
+
 const hour = (h: string) => h.replace(/^0/, '').replace(/:00$/, '')
 
 /** 'dalle 9 alle 11'. È quando arriva, non la durata dei lavori. */

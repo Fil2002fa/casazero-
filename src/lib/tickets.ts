@@ -417,9 +417,25 @@ export function relativeDay(day: string, today: string): string {
   return day === today ? 'oggi' : day === addDaysTo(today, -1) ? 'ieri' : `il ${formatDateIT(day)}`
 }
 
-/** Va in "La tua casa, oggi": c'è una visita fissata, oppure tocca al residente. */
-export function showsToday(t: TicketStateRow, now: string): boolean {
-  return residentTurn(t, now) || (t.status === 'in_lavorazione' && ['confermata', 'da_verificare'].includes(visitOf(t, now)))
+export type TodayRow = { kind: 'ask' | 'visit'; title: string; detail: string; action: string }
+
+/**
+ * Le righe di una segnalazione in "La tua casa, oggi": prima quello che si chiede, a parte la
+ * visita già fissata. Una domanda e una visita sono due cose diverse, quindi due righe.
+ */
+export function todayRows(t: ResidentRow & Pick<TicketRow, 'description'>, now: string): TodayRow[] {
+  const what = ticketHeadline(t)
+  if (awaitsConfirmation(t)) return [{ kind: 'ask', title: 'Il problema è risolto?', detail: what, action: 'Rispondi' }]
+  if (t.status !== 'in_lavorazione') return []
+  const rows: TodayRow[] = []
+  const v = visitOf(t, now)
+  if (t.question) rows.push({ kind: 'ask', title: `${firstName(t.question_by) ?? 'Chi la segue'} ti ha fatto una domanda`, detail: t.question, action: 'Rispondi' })
+  if (v === 'proposta') rows.push({ kind: 'ask', title: `Scegli un orario entro ${dayLongIT(t.visit_reply_by)}`, detail: what, action: 'Scegli' })
+  if (v === 'confermata' || v === 'da_verificare') {
+    const when = appointmentText(t)
+    rows.push({ kind: 'visit', title: t.change_slot ? 'Hai chiesto un altro orario' : v === 'confermata' ? 'Visita confermata' : 'Visita prevista', detail: `${what}. ${t.change_slot ? 'Per ora resta ' : ''}${t.change_slot ? when : when.charAt(0).toUpperCase() + when.slice(1)}`, action: 'Vedi visita' })
+  }
+  return rows
 }
 
 export type QueueKey = 'da_prendere' | 'in_ritardo' | 'da_fare' | 'in_corso' | 'da_confermare' | 'chiuse'

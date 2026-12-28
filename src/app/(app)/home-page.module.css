@@ -1,0 +1,100 @@
+/* Home di chi abita (disegno scelto da Filippo il 28/12/2026). Prima il telefono,
+   da 1024px la pagina larga: attività e foto della casa nello stesso riquadro. */
+.page { padding: 20px 18px 34px; display: grid; gap: 16px; color: var(--color-text-primary); font-family: var(--font-sans); font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
+.page :is(a, button):focus-visible { outline: 3px solid #7fb3a0; outline-offset: 3px; }
+.page :is(h1, h2, p, ol) { margin: 0; }
+
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 24px; }
+.head h1 { font: 600 32px/1.18 var(--font-serif); letter-spacing: -.02em; color: var(--color-brand-dark); }
+.date { display: flex; align-items: center; gap: 9px; font-size: 15px; font-weight: 500; color: var(--color-text-secondary); }
+
+.card { background: #fff; border: 1px solid var(--color-border); border-radius: 12px; min-width: 0; }
+.card h2 { font-size: 20px; font-weight: 600; line-height: 1.35; letter-spacing: -.025em; color: var(--color-brand-dark); }
+
+/* Attività e casa */
+.hero { overflow: hidden; display: grid; }
+.today { padding: 20px 20px 8px; min-width: 0; }
+.task { display: flex; align-items: center; gap: 14px; min-height: 84px; padding: 14px 0; }
+.task + .task { border-top: 1px solid var(--color-border); }
+.taskIcon { flex: 0 0 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: #e7f2eb; color: var(--color-brand-medium); }
+.taskText { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 15px; line-height: 1.45; color: var(--color-text-secondary); }
+.taskText strong { font-size: 16px; font-weight: 600; color: var(--color-text-primary); }
+.clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.late { color: var(--color-status-overdue); }
+.taskLate .taskIcon { background: #fcece6; color: var(--color-status-overdue); }
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; flex-shrink: 0; min-height: 44px; padding: 0 18px; border: 1px solid #b9c7bf; border-radius: 8px; background: #fff; color: var(--color-brand-dark); font-size: 15px; font-weight: 600; white-space: nowrap; }
+.button:hover { background: #eef6f1; }
+.primary { background: var(--color-brand-dark); border-color: var(--color-brand-dark); color: #fff; }
+.primary:hover { background: #0b4a40; }
+
+.house { position: relative; order: -1; min-height: 176px; overflow: hidden; isolation: isolate; background: #dfe9e3; }
+.house img { z-index: -1; }
+.house::after { content: ''; position: absolute; inset: 0; z-index: -1; }
+.withPhoto::after { background: linear-gradient(180deg, transparent 42%, rgb(0 22 17 / .18) 57%, rgb(0 24 18 / .9) 100%); }
+.houseText { position: absolute; inset: auto 20px 16px; display: grid; gap: 3px; font-size: 15px; line-height: 1.45; color: #40524b; }
+.houseText strong { font-size: 20px; font-weight: 600; line-height: 1.3; letter-spacing: -.02em; color: var(--color-brand-dark); }
+.houseText span { display: flex; align-items: flex-start; gap: 6px; }
+.houseText svg { flex-shrink: 0; margin-top: 2px; }
+.withPhoto .houseText, .withPhoto .houseText strong { color: #fff; }
+
+/* Riquadri sotto */
+.pad { padding: 18px 20px 12px; }
+.cardHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 20px; min-height: 40px; margin-bottom: 8px; }
+.cardHead h2 { display: flex; align-items: center; gap: 10px; }
+.cardHead h2 svg { color: var(--color-brand-medium); }
+.more { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; color: var(--color-brand-medium); font-size: 15px; font-weight: 600; }
+.more:hover { text-decoration: underline; text-underline-offset: 4px; }
+.timeline { list-style: none; padding: 0; display: grid; }
+.point { position: relative; display: grid; gap: 2px; min-height: 44px; padding: 8px 0 12px 26px; font-size: 15px; line-height: 1.45; color: var(--color-text-secondary); }
+.point strong { font-size: 16px; font-weight: 600; color: var(--color-text-primary); }
+.point:hover strong { text-decoration: underline; text-underline-offset: 4px; }
+.point::before { content: ''; position: absolute; left: 6px; top: 0; bottom: 0; width: 2px; background: #ccdcd2; }
+.timeline li:first-child .point::before { top: 14px; }
+.timeline li:last-child .point::before { bottom: auto; height: 14px; }
+.point::after { content: ''; position: absolute; left: 0; top: 12px; width: 14px; height: 14px; box-sizing: border-box; border: 2px solid var(--color-brand-medium); border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px #fff; }
+.pointLate::after { border-color: var(--color-status-overdue); background: var(--color-status-overdue); box-shadow: 0 0 0 4px #fcece6; }
+.pointLate strong { color: var(--color-status-overdue); }
+.duo { display: grid; gap: 16px; min-width: 0; }
+.row { display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 11px 0; }
+.row + .row { border-top: 1px solid var(--color-border); }
+.row:hover { color: var(--color-brand-medium); }
+.rowText { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.row small { font-size: 14px; line-height: 1.4; color: var(--color-text-secondary); }
+.row svg { flex-shrink: 0; color: #667e72; }
+.none { padding: 14px 0 12px; border-top: 1px solid var(--color-border); font-size: 15px; color: var(--color-text-secondary); }
+.none strong { display: block; margin-bottom: 4px; font-size: 16px; font-weight: 600; color: var(--color-text-primary); }
+
+@media (max-width: 480px) {
+  .task { flex-wrap: wrap; }
+  .taskText { flex-basis: calc(100% - 58px); }
+  .task .button { width: 100%; }
+}
+@media (min-width: 1024px) {
+  .page { padding: 36px 48px 56px; gap: 24px; }
+  .head h1 { font-size: 42px; }
+  .card h2 { font-size: 21px; }
+  .hero { grid-template-columns: 56fr 44fr; min-height: 326px; }
+  .today { padding: 26px 32px 10px; }
+  .today h2 { font-size: 23px; margin-bottom: 8px; }
+  .task .button { min-width: 112px; }
+  .house { order: 0; }
+  .houseText { inset: auto 24px 24px 28px; }
+  .houseText strong { font-size: 22px; }
+  .pad { padding: 22px 28px 16px; }
+  .timeline { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); padding-top: 12px; }
+  .point { padding: 26px 18px 10px 0; }
+  .point::before, .timeline li:first-child .point::before, .timeline li:last-child .point::before { left: 0; right: 0; top: 6px; bottom: auto; width: auto; height: 2px; }
+  .point::after { top: 0; }
+  .rowText { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; }
+  .row small { flex-shrink: 0; max-width: 55%; text-align: right; }
+  .duo { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+}
+@media (min-width: 1024px) and (max-width: 1240px) { .task .taskIcon { display: none; } .today { padding: 24px 24px 10px; } .page { padding-left: 32px; padding-right: 32px; } }
+@media (min-width: 1700px) {
+  .hero { grid-template-columns: 58fr 42fr; min-height: 362px; }
+  .today { padding: 30px 36px 12px; }
+  .task { min-height: 94px; }
+  .taskText, .date { font-size: 16px; }
+  .taskText strong { font-size: 17px; }
+  .pad { padding: 26px 32px 20px; }
+}

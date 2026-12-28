@@ -69,8 +69,3 @@ export const TODAY_WINDOW_DAYS = 7
 export function isDueThisWeek(top: { item: LiveStatusItem; overdue: boolean }, today: string): boolean {
   return top.overdue || (top.item.next_due_date !== null && top.item.next_due_date <= addDaysISO(today, TODAY_WINDOW_DAYS))
 }
-
-/** Voci datate da oggi in poi, non scadute. Stesso perimetro di upcomingItems. */
-export function countLater(items: readonly LiveStatusItem[], today: string): number {
-  return items.filter(i => isCountable(i) && resolveCompletionMode(i) !== 'promemoria' && i.status !== 'completata' && i.next_due_date !== null && !isOverdueLive(i, today)).length
-}

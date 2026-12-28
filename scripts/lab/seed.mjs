@@ -13,6 +13,10 @@ export async function seed({ db, files, report }) {
   const q = (s, v) => db.query(s, v)
   await q(`insert into builders(id,name,contact_email,contact_phone) values($1,'Furlan Costruzioni (prova)','info@furlan.test','0422 000000'),($2,'Altra Impresa (prova)','info@altra.test',null)`, [ids.B1, ids.B2])
   await q(`insert into residences(id,builder_id,name,address) values($1,$4,'Residenza Magnolia','Via delle Prove 12, Treviso'),($2,$4,'Residenza Glicine','Via Inventata 3, Treviso'),($3,$5,'Residenza Altrui','Via Lontana 1, Udine')`, [ids.R1, ids.R2, ids.R3, ids.B1, ids.B2])
+  // Foto di esempio della residenza (Unsplash, photo-1600607688969-a5bfcd646154). La Residenza Glicine resta senza.
+  fs.mkdirSync(`${files}/residence-photos/${ids.R1}`, { recursive: true }); fs.copyFileSync(new URL('./residenza.jpg', import.meta.url), `${files}/residence-photos/${ids.R1}/esempio.jpg`)
+  await q(`insert into storage.objects(bucket_id,name,metadata) values('residence-photos',$1,$2)`, [`${ids.R1}/esempio.jpg`, { mimetype: 'image/jpeg' }])
+  await q(`update residences set photo_url=$2 where id=$1`, [ids.R1, `http://127.0.0.1:54399/storage/v1/object/public/residence-photos/${ids.R1}/esempio.jpg`])
   for (const [r, id, n] of [[1, ids.R1, 6], [2, ids.R2, 4], [3, ids.R3, 2]]) for (let i = 1; i <= n; i++) await q(`insert into units(id,residence_id,label,floor,delivery_date) values($1,$2,$3,$4,'2026-03-12')`, [unit(r, i), id, `Unità ${i}`, Math.ceil(i / 2)])
   for (const [id, email, name, role, b] of [[ids.impresa, 'impresa@prova.test', 'Marco Furlan', 'super_admin', ids.B1], [ids.admin, 'amministratore@prova.test', 'Laura Bettin', 'admin', ids.B1], [ids.res1, 'anna@prova.test', 'Anna Zanon', 'client', ids.B1], [ids.res2, 'paolo@prova.test', 'Paolo Rigo', 'client', ids.B1], [ids.res3, 'giulia@prova.test', 'Giulia Ferro', 'client', ids.B1], [ids.altra, 'altra@prova.test', 'Titolare Altrui', 'super_admin', ids.B2], [ids.res9, 'lontano@prova.test', 'Residente Altrui', 'client', ids.B2]]) {
     await q(`insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)`, [id, email, { full_name: name }])
