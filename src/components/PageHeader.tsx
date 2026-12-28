@@ -8,7 +8,7 @@ import { cn } from '@/lib/cn'
 // break-words (non break-all): un nome normale va a capo tra le parole, e solo una
 // parola più larga dello spazio (es. __TEST_ACCENSIONE__) viene spezzata invece di
 // far scorrere la pagina di lato. Funziona se il contenitore ha min-w-0.
-export const PAGE_TITLE = 'font-serif text-3xl font-semibold text-text-primary text-balance break-words'
+export const PAGE_TITLE = 'font-serif text-3xl lg:text-[38px] lg:leading-tight font-semibold tracking-tight text-brand-dark text-balance break-words'
 
 interface BackLinkProps {
   href: string
@@ -25,7 +25,7 @@ export function BackLink({ href, label, className }: BackLinkProps) {
     <Link
       href={href}
       className={cn(
-        'inline-flex max-w-full items-center gap-1 min-h-11 lg:min-h-0 -ml-1 px-1 text-sm text-text-secondary hover:text-text-primary rounded-lg focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand-dark/20 focus-visible:ring-offset-2',
+        'inline-flex max-w-full items-center gap-1 min-h-11 lg:min-h-0 -ml-1 px-1 text-[15px] font-medium text-text-secondary hover:text-text-primary rounded-lg focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand-dark/20 focus-visible:ring-offset-2',
         className,
       )}
     >
@@ -53,7 +53,7 @@ export function PageHeader({ title, back, description, actions, className }: Pag
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <h1 className={PAGE_TITLE}>{title}</h1>
-          {description && <p className="text-sm text-text-secondary mt-2">{description}</p>}
+          {description && <p className="text-base text-text-secondary mt-1.5">{description}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-3 sm:flex-shrink-0">{actions}</div>}
       </div>

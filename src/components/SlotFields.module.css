@@ -2,11 +2,11 @@
 .field { min-width: 0; }
 .day { flex: 1 1 190px; max-width: 260px; }
 .label { display: block; margin: 0 0 6px; font-size: 14px; font-weight: 600; color: #1e413b; }
-.date, .time { min-height: 46px; border: 1px solid #cfdcd3; border-radius: 12px; background: #fff; color: #1c312d; font: inherit; font-size: 16px; }
+.date, .time { min-height: 46px; border: 1px solid #b9c7bf; border-radius: 8px; background: #fff; color: #1c312d; font: inherit; font-size: 16px; }
 .date { display: block; width: 100%; min-width: 0; padding: 8px 12px; }
 .stepper { display: flex; align-items: center; gap: 6px; }
 .time { width: 72px; padding: 8px 4px; text-align: center; font-variant-numeric: tabular-nums; }
-.step { width: 44px; height: 46px; display: grid; place-items: center; border: 1px solid #cfdcd3; border-radius: 12px; background: #fff; color: #04342c; }
+.step { width: 44px; height: 46px; display: grid; place-items: center; border: 1px solid #b9c7bf; border-radius: 8px; background: #fff; color: #04342c; }
 .step:hover:not(:disabled) { background: #f1f6f2; }
 .date:focus-visible, .time:focus-visible, .step:focus-visible { outline: 3px solid #a3c9b9; outline-offset: 1px; }
 .row :disabled { opacity: .55; }

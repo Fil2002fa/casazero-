@@ -2,7 +2,7 @@ import { forwardRef, type InputHTMLAttributes, type LabelHTMLAttributes, type Se
 import { cn } from '@/lib/cn'
 
 const FIELD_BASE =
-  'w-full h-11 md:h-9 rounded-lg border border-border bg-surface px-3 text-sm text-neutral-900 ' +
+  'w-full h-11 md:h-10 rounded-lg border border-[#B9C7BF] bg-surface px-3 text-base md:text-[15px] text-neutral-900 ' +
   'placeholder:text-neutral-500 ' +
   'focus:outline-none focus:border-brand-dark focus:ring-3 focus:ring-brand-dark/12 ' +
   'disabled:opacity-40 disabled:pointer-events-none'
@@ -58,11 +58,11 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
 Select.displayName = 'Select'
 
 export function Label({ className, ...props }: LabelHTMLAttributes<HTMLLabelElement>) {
-  return <label className={cn('block text-[13px] font-medium text-neutral-700 mb-2', className)} {...props} />
+  return <label className={cn('block text-sm font-semibold text-neutral-900 mb-2', className)} {...props} />
 }
 
 export function FieldHelp({ children }: { children: React.ReactNode }) {
-  return <p className="mt-1 text-xs text-neutral-500">{children}</p>
+  return <p className="mt-1 text-sm text-neutral-600">{children}</p>
 }
 
 /**
@@ -71,7 +71,7 @@ export function FieldHelp({ children }: { children: React.ReactNode }) {
  */
 export function FieldError({ id, children }: { id?: string; children: React.ReactNode }) {
   return (
-    <p id={id} className="mt-1 text-xs text-status-overdue">
+    <p id={id} className="mt-1 text-sm text-status-overdue">
       {children}
     </p>
   )
