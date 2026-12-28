@@ -15,7 +15,7 @@ import { TICKET_BUCKET, TICKET_SELECT, type TicketEventRow, type TicketHandler, 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'
 const PHOTO_URL_SECONDS = 60 * 60
 
-export type TicketDetail = { ticket: TicketRow; events: TicketEventRow[]; photos: string[]; photosMissing: boolean }
+export type TicketDetail = { ticket: TicketRow; events: TicketEventRow[]; photos: string[]; eventPhotos: Record<string, string[]>; photosMissing: boolean }
 
 /** null = non esiste o non è visibile. 'error' = guasto tecnico: "riprova", mai "non trovato". */
 export async function loadTicket(supabase: SupabaseClient, id: string): Promise<TicketDetail | null | 'error'> {
@@ -29,26 +29,36 @@ export async function loadTicket(supabase: SupabaseClient, id: string): Promise<
   if (!ticket) return null
 
   const [events, photos] = await Promise.all([
-    supabase.from('ticket_events').select('id, event_type, actor_name, payload, created_at').eq('ticket_id', id).order('created_at', { ascending: true }),
-    supabase.from('ticket_photos').select('storage_path').eq('ticket_id', id).order('position', { ascending: true }),
+    supabase.from('ticket_events').select('id, event_type, actor_name, actor_role, payload, created_at').eq('ticket_id', id).order('created_at', { ascending: true }),
+    supabase.from('ticket_photos').select('storage_path, event_id').eq('ticket_id', id).order('position', { ascending: true }),
   ])
   if (events.error || photos.error) {
     console.error('[tickets] lettura storico o foto fallita', { id, events: events.error, photos: photos.error })
     return 'error'
   }
 
-  const paths = (photos.data ?? []).map(p => p.storage_path as string)
+  const rows = (photos.data ?? []) as { storage_path: string; event_id: string | null }[]
   const urls: string[] = []
-  if (paths.length > 0) {
-    const { data: signed, error: signError } = await createServiceClient().storage.from(TICKET_BUCKET).createSignedUrls(paths, PHOTO_URL_SECONDS)
+  const eventPhotos: Record<string, string[]> = {}
+  let shown = 0
+  if (rows.length > 0) {
+    const { data: signed, error: signError } = await createServiceClient().storage.from(TICKET_BUCKET).createSignedUrls(rows.map(r => r.storage_path), PHOTO_URL_SECONDS)
     if (signError) console.error('[tickets] firma foto fallita', { id, signError })
-    for (const s of signed ?? []) if (s.signedUrl && !s.error) urls.push(s.signedUrl)
+    // Stesso ordine della richiesta: la riga dice se la foto è della segnalazione o di una risposta.
+    for (const [i, s] of (signed ?? []).entries()) {
+      if (!s.signedUrl || s.error) continue
+      shown++
+      const event = rows[i].event_id
+      if (event) (eventPhotos[event] ??= []).push(s.signedUrl)
+      else urls.push(s.signedUrl)
+    }
   }
   return {
     ticket: ticket as TicketRow,
     events: (events.data ?? []) as TicketEventRow[],
     photos: urls,
-    photosMissing: urls.length < paths.length,
+    eventPhotos,
+    photosMissing: shown < rows.length,
   }
 }
 
@@ -118,4 +128,20 @@ export async function ticketWhere(unitId: string | null): Promise<string> {
   if (error) console.error('[tickets] etichetta unità non leggibile', { unitId, error })
   const residence = normalizeEmbed<{ name: string }>(data?.residences)
   return [residence?.name, data?.label ? unitLabelWithPrefix(data.label as string) : null].filter(Boolean).join(' · ')
+}
+
+/** Nome di chi ha segnalato, per elenco e scheda. Solo dopo che la RLS ha mostrato le segnalazioni, e solo il nome. */
+export async function residentNames(ticketIds: string[]): Promise<Record<string, string>> {
+  if (ticketIds.length === 0) return {}
+  const { data, error } = await createServiceClient().from('tickets').select('id, profiles!tickets_created_by_fkey(full_name)').in('id', ticketIds)
+  if (error) {
+    console.error('[tickets] nomi dei residenti non leggibili', { error })
+    return {}
+  }
+  const names: Record<string, string> = {}
+  for (const t of data ?? []) {
+    const name = normalizeEmbed<{ full_name: string | null }>(t.profiles)?.full_name
+    if (name) names[t.id as string] = name
+  }
+  return names
 }

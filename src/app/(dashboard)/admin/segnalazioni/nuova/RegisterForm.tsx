@@ -3,8 +3,8 @@
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/Button'
-import { Label, Select, Textarea } from '@/components/ui/Input'
-import { TICKET_PLACES, type TicketScope } from '@/lib/tickets'
+import { Input, Label, Select, Textarea } from '@/components/ui/Input'
+import { COMMON_SPOT, TICKET_MAX_SPOT_DETAIL, TICKET_SPOTS } from '@/lib/tickets'
 import { registerTicket } from '../actions'
 
 type Residence = { id: string; name: string; units: { id: string; label: string }[] }
@@ -15,8 +15,8 @@ export function RegisterForm({ residences, commonOnly, initialUnit }: { residenc
   const start = residences.find(r => r.units.some(u => u.id === initialUnit))
   const [residenceId, setResidenceId] = useState(start?.id ?? (residences.length === 1 ? residences[0].id : ''))
   const [unitId, setUnitId] = useState(start && initialUnit ? initialUnit : '')
-  const [scope, setScope] = useState<TicketScope>(commonOnly ? 'parti_comuni' : 'appartamento')
-  const [place, setPlace] = useState('')
+  const [spot, setSpot] = useState<string>(commonOnly ? COMMON_SPOT : '')
+  const [detail, setDetail] = useState('')
   const [description, setDescription] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
@@ -27,7 +27,7 @@ export function RegisterForm({ residences, commonOnly, initialUnit }: { residenc
     setError(null)
     startTransition(async () => {
       try {
-        const r = await registerTicket({ unitId, scope, place, description })
+        const r = await registerTicket({ unitId, spot, detail, description })
         if (!r.ok) { setError(r.error); return }
         router.replace(`/admin/segnalazioni/${r.id}`)
       } catch (err) {
@@ -56,19 +56,16 @@ export function RegisterForm({ residences, commonOnly, initialUnit }: { residenc
         </div>
         {!commonOnly && (
           <div>
-            <Label htmlFor="ambito">Dove</Label>
-            <Select id="ambito" value={scope} onChange={e => { setScope(e.target.value as TicketScope); setPlace('') }}>
-              <option value="appartamento">Nell’appartamento</option>
-              <option value="parti_comuni">Nelle parti comuni</option>
+            <Label htmlFor="luogo">Dove</Label>
+            <Select id="luogo" value={spot} onChange={e => setSpot(e.target.value)}>
+              <option value="" disabled>Scegli</option>
+              {TICKET_SPOTS.map(p => <option key={p} value={p}>{p}</option>)}
             </Select>
           </div>
         )}
         <div>
-          <Label htmlFor="luogo">Punto preciso</Label>
-          <Select id="luogo" value={place} onChange={e => setPlace(e.target.value)}>
-            <option value="" disabled>Scegli</option>
-            {TICKET_PLACES[scope].map(p => <option key={p} value={p}>{p}</option>)}
-          </Select>
+          <Label htmlFor="punto">Dove di preciso, facoltativo</Label>
+          <Input id="punto" value={detail} maxLength={TICKET_MAX_SPOT_DETAIL} onChange={e => setDetail(e.target.value)} placeholder={spot === COMMON_SPOT ? 'Per esempio: garage' : 'Per esempio: vicino alla doccia'} />
         </div>
       </div>
       <div>

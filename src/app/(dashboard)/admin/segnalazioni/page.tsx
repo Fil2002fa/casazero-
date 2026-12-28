@@ -6,17 +6,17 @@ import { requireRole } from '@/lib/auth'
 import { cn } from '@/lib/cn'
 import { PageHeader } from '@/components/PageHeader'
 import { buttonVariants } from '@/components/ui/Button'
-import { FilterCounters, type CounterItem } from '@/components/FilterCounters'
 import { pluralize } from '@/lib/pluralize'
-import { QUEUE_LABELS, canHandle, queueKey, sortQueue, type QueueKey } from '@/lib/tickets'
-import { nowIT } from '@/lib/ticket-visits'
+import { canHandle, needsStaff, queueKey, sortQueue } from '@/lib/tickets'
+import { residentNames } from '@/lib/tickets.server'
+import { dayLongIT, nowIT } from '@/lib/ticket-visits'
 import { TicketTable } from './TicketTable'
 import { TICKET_LIST_SELECT, toListRow, toTableRow, type TicketListRow } from './rows'
 
 export const metadata: Metadata = { title: 'Segnalazioni' }
 
-type Filter = QueueKey | 'aperte' | 'altri'
-const FILTERS: Filter[] = ['aperte', 'in_ritardo', 'da_prendere', 'da_fare', 'in_corso', 'da_confermare', 'chiuse', 'altri']
+type Filter = 'aperte' | 'chiuse' | 'altri'
+const FILTERS: Filter[] = ['aperte', 'chiuse', 'altri']
 
 export default async function SegnalazioniDashboardPage({ searchParams }: { searchParams: Promise<{ stato?: string; residenza?: string }> }) {
   const profile = await requireRole(['admin', 'super_admin'])
@@ -32,7 +32,10 @@ export default async function SegnalazioniDashboardPage({ searchParams }: { sear
   if (error) console.error('[segnalazioni] lettura coda fallita', { profileId: profile.id, error })
   if (groupsResult.error) console.error('[segnalazioni] lettura pratiche fallita', { profileId: profile.id, error: groupsResult.error })
 
-  const all = ((data ?? []) as unknown as Record<string, unknown>[]).map(toListRow)
+  const raw = (data ?? []) as unknown as Record<string, unknown>[]
+  // Il nome solo di chi si segue: è lo stesso perimetro della scheda.
+  const names = await residentNames(raw.filter(t => canHandle(t as Parameters<typeof canHandle>[0], profile.role)).map(t => t.id as string))
+  const all = raw.map(t => toListRow(t, names))
   const residences = [...new Map(all.map(t => [t.residence_id, t.residenceName])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'it'))
   const residenceId = residences.some(([id]) => id === residenza) ? residenza : undefined
   const now = nowIT()
@@ -42,12 +45,17 @@ export default async function SegnalazioniDashboardPage({ searchParams }: { sear
   const scoped = all.filter(t => !residenceId || t.residence_id === residenceId)
   const mine = scoped.filter(t => canHandle(t, profile.role))
   const others = scoped.filter(t => !canHandle(t, profile.role))
-  const matches = (t: TicketListRow, f: Filter) => {
-    const q = queueKey(t, now)
-    return f === 'aperte' ? q !== 'chiuse' : q === f
-  }
-  const listOf = (f: Filter) => (f === 'altri' ? others : mine.filter(t => matches(t, f)))
-  const rows = sortQueue(listOf(filter), now).map(t => toTableRow(t, now))
+  const inOpen = (t: TicketListRow) => queueKey(t, now) !== 'chiuse'
+  const listOf = (f: Filter) => (f === 'altri' ? others : mine.filter(t => inOpen(t) === (f === 'aperte')))
+  const listed = sortQueue(listOf(filter), now)
+  // Un elenco solo, diviso in chi aspetta te e chi no: contatore di menu e "Da fare" usano la stessa regola.
+  const sections = (filter === 'aperte'
+    ? [
+        { title: `Da fare oggi, ${dayLongIT(now)}`, rows: listed.filter(t => needsStaff(queueKey(t, now))) },
+        { title: 'In corso', rows: listed.filter(t => !needsStaff(queueKey(t, now))) },
+      ]
+    : [{ title: filter === 'chiuse' ? 'Chiuse' : isBuilder ? 'Seguite dall’amministratore' : 'Seguite dall’impresa', rows: listed }]
+  ).filter(x => x.rows.length > 0)
 
   const href = (f: Filter, r = residenceId) => {
     const q = new URLSearchParams()
@@ -55,13 +63,8 @@ export default async function SegnalazioniDashboardPage({ searchParams }: { sear
     if (r) q.set('residenza', r)
     return `/admin/segnalazioni${q.size ? `?${q}` : ''}`
   }
-  const counter = (key: QueueKey, tone: CounterItem['tone']): CounterItem => ({
-    key, tone, label: QUEUE_LABELS[key], value: listOf(key).length, active: filter === key, href: href(filter === key ? 'aperte' : key),
-  })
   const tabs: { key: Filter; label: string }[] = [
-    { key: 'aperte', label: 'Tutte le aperte' },
-    { key: 'in_corso', label: 'In corso' },
-    { key: 'da_confermare', label: QUEUE_LABELS.da_confermare },
+    { key: 'aperte', label: 'Aperte' },
     { key: 'chiuse', label: 'Chiuse' },
     ...(others.length > 0 || filter === 'altri' ? [{ key: 'altri' as const, label: isBuilder ? 'Seguite dall’amministratore' : 'Seguite dall’impresa' }] : []),
   ]
@@ -73,7 +76,7 @@ export default async function SegnalazioniDashboardPage({ searchParams }: { sear
     <div className="space-y-6">
       <PageHeader
         title={isBuilder ? 'Post-vendita' : 'Parti comuni'}
-        description={isBuilder ? 'Chi sta aspettando una risposta da te.' : 'I problemi segnalati nelle parti comuni delle tue residenze.'}
+        description={isBuilder ? undefined : 'I problemi segnalati nelle parti comuni delle tue residenze.'}
         actions={
           <Link href="/admin/segnalazioni/nuova" className={buttonVariants('primary')}>
             <Plus className="w-4 h-4 mr-2" strokeWidth={1.6} aria-hidden="true" /> Nuova segnalazione
@@ -87,11 +90,6 @@ export default async function SegnalazioniDashboardPage({ searchParams }: { sear
         </p>
       ) : (
         <>
-          <FilterCounters
-            label="Cosa richiede attenzione"
-            items={[counter('in_ritardo', 'overdue'), counter('da_prendere', 'inprogress'), counter('da_fare', 'inprogress')]}
-          />
-
           <div className="flex flex-wrap items-center gap-2">
             <nav aria-label="Filtra per stato" className="flex flex-wrap gap-2">
               {tabs.map(t => (
@@ -137,13 +135,18 @@ export default async function SegnalazioniDashboardPage({ searchParams }: { sear
             </section>
           )}
 
-          {rows.length > 0 ? <TicketTable rows={rows} /> : (
+          {sections.length > 0 ? sections.map(x => (
+            <section key={x.title}>
+              <h2 className="text-lg font-semibold text-text-primary mb-3">{x.title} ({x.rows.length})</h2>
+              <TicketTable rows={x.rows.map(t => toTableRow(t, now))} label={x.title} />
+            </section>
+          )) : (
             <div className="bg-surface rounded-xl border border-border px-6 py-12 text-center">
               <p className="text-sm font-medium text-neutral-900">{all.length === 0 ? 'Ancora nessuna segnalazione' : 'Niente qui'}</p>
               <p className="text-sm text-neutral-500 mt-1">
                 {all.length === 0
                   ? 'Quando un residente segnala un problema lo trovi qui. Se ti chiamano al telefono, registra tu la richiesta.'
-                  : filter === 'aperte' ? 'Nessuno sta aspettando una risposta.' : 'Nessuna segnalazione in questo gruppo.'}
+                  : filter === 'aperte' ? 'Nessuna segnalazione aperta.' : 'Nessuna segnalazione in questo gruppo.'}
               </p>
             </div>
           )}

@@ -15,7 +15,7 @@ import { dayLongIT, nowIT, slotLabel, visitOf, type Slot } from '@/lib/ticket-vi
 import { notifyHandler, notifyResident, ticketWhere } from '@/lib/tickets.server'
 import {
   HANDLER_LABELS, STAFF_ACTIONS, GROUP_ACTIONS, canHandle, canStaffDo, cleanTicketText, closeBlock, handlerForRole, isOpenTicket, isStaffAction,
-  parseStaffAction, parseTicketDraft, ticketTitle, type StaffAction, type StaffInput, type TicketHandler, type TicketRow, type TicketStatus,
+  parseStaffAction, parseTicketDraft, ticketHeadline, type StaffAction, type StaffInput, type TicketHandler, type TicketRow, type TicketStatus,
 } from '@/lib/tickets'
 
 type Result = { ok: true } | { ok: false; error: string }
@@ -23,9 +23,9 @@ type Caller = { userId: string; role: 'client' | 'admin' | 'super_admin'; fullNa
 const RETRY = 'Non è stato possibile salvare. Riprova tra poco.'
 const CHANGED = 'Lo stato è cambiato nel frattempo. Aggiorna la pagina.'
 
-const ROW = 'id, residence_id, unit_id, number, scope, place, status, sistema, handler, group_id, created_by, assignee_name, has_resident, next_action, visit_state, visit_reply_by, appointment_date, appointment_time, appointment_end'
-type Row = Pick<TicketRow, 'id' | 'residence_id' | 'unit_id' | 'number' | 'scope' | 'place' | 'status' | 'sistema' | 'handler' | 'group_id' | 'assignee_name' | 'has_resident'
-  | 'next_action' | 'visit_state' | 'visit_reply_by' | 'appointment_date' | 'appointment_time' | 'appointment_end'> & { created_by: string | null }
+const ROW = 'id, residence_id, unit_id, number, scope, description, status, sistema, handler, group_id, created_by, has_resident, next_action, visit_state, visit_reply_by, change_slot, appointment_date, appointment_time, appointment_end'
+type Row = Pick<TicketRow, 'id' | 'residence_id' | 'unit_id' | 'number' | 'scope' | 'description' | 'status' | 'sistema' | 'handler' | 'group_id' | 'has_resident'
+  | 'next_action' | 'visit_state' | 'visit_reply_by' | 'change_slot' | 'appointment_date' | 'appointment_time' | 'appointment_end'> & { created_by: string | null }
 
 async function readTickets(action: string, ids: string[]): Promise<{ rows: Row[] } | { error: string }> {
   const supabase = await createClient()
@@ -65,15 +65,19 @@ function refresh() {
   revalidatePath('/')
 }
 
-/** null = il residente non è avvisato: promemoria interni. `before` è la segnalazione prima dell'atto. */
+/** null = il residente non è avvisato: promemoria e ditta sono appunti interni. `before` è la segnalazione prima dell'atto. */
 function residentNotice(action: StaffAction, data: Record<string, unknown>, before: Row): { heading: string; body: string } | null {
   const who = before.handler === 'impresa' ? 'L’impresa' : 'L’amministratore'
   const text = typeof data.testo === 'string' ? data.testo : ''
   const plus = text ? `\n${text}` : ''
-  const moved = before.visit_state === 'confermata' ? '\nIl vecchio orario è annullato.' : ''
+  const moved = before.visit_state === 'confermata' ? '\nIl vecchio orario non vale più.' : ''
+  const taken = { heading: 'Presa in carico', body: `${who} sta seguendo la tua segnalazione. Per ora non devi fare altro.` }
   switch (action) {
-    case 'presa_in_carico': return { heading: 'Presa in carico', body: `${who} sta seguendo la tua segnalazione. Per ora non devi fare altro.` }
-    case 'incaricato': return { heading: 'Sappiamo chi interviene', body: `Se ne occupa: ${data.incaricato}.` }
+    case 'presa_in_carico': return taken
+    // Della ditta il residente non sa niente: per lui la novità è solo che qualcuno se ne occupa.
+    case 'incaricato': return before.status === 'nuova' ? taken : null
+    case 'domanda': return { heading: 'Una domanda per te', body: `${text}\nApri il portale e rispondi lì, anche con una foto.` }
+    case 'cambio_rifiutato': return { heading: 'L’orario non cambia', body: `Il cambio che hai chiesto non è possibile. Resta la visita di ${slotLabel({ data: before.appointment_date ?? '', dalle: before.appointment_time ?? '', alle: before.appointment_end ?? '' })}.${plus}` }
     case 'prossima_azione': return { heading: 'Quando avrai una novità', body: `Entro ${dayLongIT(data.data as string)} ti aggiorniamo su: ${data.azione}. Non è un appuntamento, non devi essere in casa.` }
     case 'aggiornamento': return { heading: 'Aggiornamento', body: text }
     case 'orari_proposti': return {
@@ -83,8 +87,8 @@ function residentNotice(action: StaffAction, data: Record<string, unknown>, befo
     case 'proposta_ritirata': return { heading: 'Orari non più validi', body: `Gli orari che ti avevamo proposto non valgono più. Ti scriviamo quando c’è una novità.${plus}` }
     case 'alternativa_accettata':
     case 'appuntamento_fissato': return {
-      heading: 'Appuntamento confermato',
-      body: `Il tecnico arriva ${slotLabel(data.fascia as Slot)}.${data.presenza === false ? '\nNon serve che tu sia in casa.' : '\nServe qualcuno in casa.'}${moved}${plus}`,
+      heading: 'Visita confermata',
+      body: `Il tecnico viene ${slotLabel(data.fascia as Slot)}.${data.presenza === false ? '\nNon serve che tu sia in casa.' : '\nServe qualcuno in casa.'}${moved}${plus}`,
     }
     case 'visita_annullata': return { heading: 'Visita annullata', body: `La visita non si fa più: ${text}\nLa segnalazione resta aperta.` }
     case 'visita_saltata': return { heading: 'Visita da riprogrammare', body: `La visita non è andata a buon fine: ${text}\nTi proponiamo un nuovo orario.` }
@@ -95,6 +99,9 @@ function residentNotice(action: StaffAction, data: Record<string, unknown>, befo
     case 'promemoria_modificato':
     case 'promemoria_completato':
     case 'promemoria_annullato':
+    case 'novita_vista':
+    case 'ditta_tolta':
+    case 'ditta_risposta':
       return null
   }
 }
@@ -102,7 +109,7 @@ function residentNotice(action: StaffAction, data: Record<string, unknown>, befo
 /** Una email per residente, sulla SUA segnalazione: nessuno vede quelle degli altri. */
 async function tellResident(t: Row, action: StaffAction, data: Record<string, unknown>) {
   const notice = residentNotice(action, data, t)
-  if (notice) await notifyResident(t.created_by, { ticketId: t.id, number: t.number, title: ticketTitle(t), where: await ticketWhere(t.unit_id), ...notice })
+  if (notice) await notifyResident(t.created_by, { ticketId: t.id, number: t.number, title: ticketHeadline(t), where: await ticketWhere(t.unit_id), ...notice })
 }
 
 export async function actOnTicket(input: { id: unknown; action: unknown; seen: unknown } & StaffInput): Promise<Result> {
@@ -119,10 +126,10 @@ export async function actOnTicket(input: { id: unknown; action: unknown; seen: u
   if (!canStaffDo(input.action, t.status)) return { ok: false, error: CHANGED }
   // La pagina aperta deve mostrare la visita com'è adesso: il residente può aver risposto nel frattempo.
   if ((t.visit_state ?? '') !== input.seen) return { ok: false, error: CHANGED }
-  if (input.action === 'orari_proposti' && !t.has_resident) return { ok: false, error: 'Questa unità non ha un residente nel portale: registra l’accordo preso a voce.' }
-  if (input.action === 'aggiornamento' && !t.has_resident) return { ok: false, error: 'Questa segnalazione non ha un residente nel portale.' }
+  if (input.action === 'orari_proposti' && !t.has_resident) return { ok: false, error: 'Questa unità non ha un residente nel portale: usa Orario già concordato.' }
+  if ((input.action === 'aggiornamento' || input.action === 'domanda') && !t.has_resident) return { ok: false, error: 'Questa segnalazione non ha un residente nel portale.' }
   if (input.action === 'risolta' || input.action === 'respinta') {
-    const block = closeBlock(t, now)
+    const block = closeBlock(t, now, input.action)
     if (block) return { ok: false, error: block }
   }
   if ((input.action === 'orari_proposti' || input.action === 'appuntamento_fissato') && visitOf(t, now) === 'da_verificare') {
@@ -174,7 +181,7 @@ export async function handOverTicket(input: { id: unknown }): Promise<Result> {
   const result = await act(name, caller, t, 'passata', t.status, { handler: to })
   if (!result.ok) return result
   await notifyHandler(t.residence_id, to, {
-    ticketId: t.id, number: t.number, title: ticketTitle(t), where: await ticketWhere(t.unit_id),
+    ticketId: t.id, number: t.number, title: ticketHeadline(t), where: await ticketWhere(t.unit_id),
     heading: 'Ti è stata passata una segnalazione', body: `Prima la seguiva ${HANDLER_LABELS[t.handler].toLowerCase()}. Ora tocca a te.`,
   })
   refresh()
@@ -182,7 +189,7 @@ export async function handOverTicket(input: { id: unknown }): Promise<Result> {
 }
 
 /** Richiesta arrivata a voce: la registra chi l'ha ricevuta, per conto del residente. */
-export async function registerTicket(input: { unitId: unknown; scope: unknown; place: unknown; description: unknown }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+export async function registerTicket(input: { unitId: unknown; spot: unknown; detail: unknown; description: unknown }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const name = 'registerTicket'
   const caller = await requireCaller(name, ['super_admin', 'admin'])
   if ('error' in caller) return { ok: false, error: caller.error }
@@ -224,7 +231,7 @@ export async function registerTicket(input: { unitId: unknown; scope: unknown; p
     return { ok: false, error: RETRY }
   }
 
-  const notice = { ticketId: created.ticket_id, number: created.ticket_number, title: ticketTitle(parsed.draft), where: await ticketWhere(unit.id as string) }
+  const notice = { ticketId: created.ticket_id, number: created.ticket_number, title: ticketHeadline(parsed.draft), where: await ticketWhere(unit.id as string) }
   await Promise.all([
     notifyResident(residentId, { ...notice, heading: 'Segnalazione registrata', body: 'Abbiamo registrato la richiesta che ci hai fatto a voce. Da qui puoi seguirla.' }),
     created.ticket_handler !== handlerForRole(caller.role)
@@ -314,8 +321,8 @@ export async function actOnGroup(input: { groupId: unknown; action: unknown } & 
   const rows = (data ?? []) as Row[]
   const closing = action === 'risolta' || action === 'respinta'
   const possible = rows.filter(t => canHandle(t, caller.role) && canStaffDo(action, t.status))
-  const targets = possible.filter(t => !closing || closeBlock(t, now) === null)
-  if (targets.length === 0 && possible.length > 0) return { ok: false, error: closeBlock(possible[0], now) ?? RETRY }
+  const targets = possible.filter(t => !closing || closeBlock(t, now, action) === null)
+  if (targets.length === 0 && possible.length > 0) return { ok: false, error: (closing ? closeBlock(possible[0], now, action) : null) ?? RETRY }
   if (targets.length === 0) return { ok: false, error: 'In questa pratica non c’è nessuna segnalazione su cui farlo.' }
 
   let done = 0

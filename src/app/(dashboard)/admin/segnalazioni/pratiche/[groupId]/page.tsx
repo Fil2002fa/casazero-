@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { normalizeEmbed } from '@/lib/postgrest-embed'
 import { pluralize } from '@/lib/pluralize'
 import { canHandle, sortQueue } from '@/lib/tickets'
+import { residentNames } from '@/lib/tickets.server'
 import { nowIT } from '@/lib/ticket-visits'
 import { StaffActions } from '../../StaffActions'
 import { TicketTable } from '../../TicketTable'
@@ -29,7 +30,9 @@ export default async function PraticaPage({ params }: { params: Promise<{ groupI
   }
 
   const now = nowIT()
-  const rows = sortQueue(((data ?? []) as unknown as Record<string, unknown>[]).map(toListRow), now)
+  const raw = (data ?? []) as unknown as Record<string, unknown>[]
+  const names = await residentNames(raw.filter(t => canHandle(t as Parameters<typeof canHandle>[0], profile.role)).map(t => t.id as string))
+  const rows = sortQueue(raw.map(t => toListRow(t, names)), now)
   const mine = rows.filter(t => canHandle(t, profile.role))
   return (
     <div className="space-y-6">
@@ -45,7 +48,7 @@ export default async function PraticaPage({ params }: { params: Promise<{ groupI
           <StaffActions groupId={groupId} statuses={mine.map(t => t.status)} today={now.slice(0, 10)} />
         </section>
       )}
-      {rows.length > 0 ? <TicketTable rows={rows.map(t => toTableRow(t, now))} /> : (
+      {rows.length > 0 ? <TicketTable rows={rows.map(t => toTableRow(t, now))} label="Segnalazioni della pratica" /> : (
         <p className="bg-surface rounded-xl border border-border px-6 py-12 text-center text-sm text-neutral-500">Nessuna segnalazione in questa pratica.</p>
       )}
     </div>

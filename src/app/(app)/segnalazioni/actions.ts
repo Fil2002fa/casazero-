@@ -15,7 +15,7 @@ import { canResidentDo, isValidSlot, nowIT, slotIsOver, slotLabel, visitOf, type
 import { notifyHandler, notifyResident, ticketWhere } from '@/lib/tickets.server'
 import {
   TICKET_BUCKET, TICKET_MAX_OPEN_PER_UNIT, TICKET_MAX_PHOTOS, TICKET_MAX_PHOTO_BYTES,
-  awaitsConfirmation, cleanTicketText, isOpenTicket, parseTicketDraft, ticketTitle, type TicketHandler, type TicketRow,
+  awaitsConfirmation, cleanTicketText, isOpenTicket, parseTicketDraft, ticketHeadline, type TicketHandler, type TicketRow,
 } from '@/lib/tickets'
 
 type Fail = { ok: false; error: string }
@@ -47,7 +47,28 @@ export async function createTicketPhotoUrls(count: unknown): Promise<{ ok: true;
   return { ok: true, uploads }
 }
 
-export async function createTicket(input: { scope: unknown; place: unknown; description: unknown; photos: unknown }): Promise<{ ok: true; id: string } | Fail> {
+/** Percorsi della propria unità, e dentro il file vero: dimensione e contenuto, non quello dichiarato. */
+async function checkPhotos(action: string, userId: string, unitId: string, input: unknown): Promise<{ ok: true; photos: string[] } | Fail> {
+  const photos = Array.isArray(input) ? input : []
+  if (photos.length > TICKET_MAX_PHOTOS || new Set(photos).size !== photos.length ||
+      !photos.every((p): p is string => typeof p === 'string' && isResidentDocPathFor(p, unitId, 'image/jpeg'))) {
+    console.warn(`${action}: foto non ammesse`, { userId, unitId })
+    return { ok: false, error: RETRY }
+  }
+  const storage = createServiceClient().storage.from(TICKET_BUCKET)
+  for (const path of photos as string[]) {
+    const { data: blob, error } = await storage.download(path)
+    const valid = !error && blob && blob.size > 0 && blob.size <= TICKET_MAX_PHOTO_BYTES &&
+      matchesMagicBytes('image/jpeg', new Uint8Array(await blob.slice(0, MAGIC_BYTES_NEEDED).arrayBuffer()))
+    if (!valid) {
+      console.error(`${action}: foto non valida`, { userId, path, error })
+      return { ok: false, error: 'Una foto non è arrivata. Riprova, oppure invia senza foto.' }
+    }
+  }
+  return { ok: true, photos: photos as string[] }
+}
+
+export async function createTicket(input: { spot: unknown; detail: unknown; description: unknown; photos: unknown }): Promise<{ ok: true; id: string } | Fail> {
   const action = 'createTicket'
   const caller = await requireCaller(action, ['client'])
   if ('error' in caller) return { ok: false, error: caller.error }
@@ -57,13 +78,6 @@ export async function createTicket(input: { scope: unknown; place: unknown; desc
   const supabase = await createClient()
   const unit = await getActiveUnitId(supabase, caller.userId, action)
   if ('error' in unit) return { ok: false, error: unit.error }
-
-  const photos = Array.isArray(input.photos) ? input.photos : []
-  if (photos.length > TICKET_MAX_PHOTOS || new Set(photos).size !== photos.length ||
-      !photos.every((p): p is string => typeof p === 'string' && isResidentDocPathFor(p, unit.unitId, 'image/jpeg'))) {
-    console.warn(`${action}: foto non ammesse`, { userId: caller.userId, unitId: unit.unitId })
-    return { ok: false, error: RETRY }
-  }
 
   const { count, error: countError } = await supabase
     .from('tickets').select('id', { count: 'exact', head: true }).eq('unit_id', unit.unitId).in('status', ['nuova', 'in_lavorazione'])
@@ -75,21 +89,12 @@ export async function createTicket(input: { scope: unknown; place: unknown; desc
     return { ok: false, error: 'Hai già molte segnalazioni aperte. Aspetta una risposta prima di aprirne altre.' }
   }
 
-  const svc = createServiceClient()
-  // Il file vero, non quello dichiarato: dimensione e contenuto.
-  for (const path of photos as string[]) {
-    const { data: blob, error } = await svc.storage.from(TICKET_BUCKET).download(path)
-    const valid = !error && blob && blob.size > 0 && blob.size <= TICKET_MAX_PHOTO_BYTES &&
-      matchesMagicBytes('image/jpeg', new Uint8Array(await blob.slice(0, MAGIC_BYTES_NEEDED).arrayBuffer()))
-    if (!valid) {
-      console.error(`${action}: foto non valida`, { userId: caller.userId, path, error })
-      return { ok: false, error: 'Una foto non è arrivata. Riprova, oppure invia senza foto.' }
-    }
-  }
+  const checked = await checkPhotos(action, caller.userId, unit.unitId, input.photos)
+  if (!checked.ok) return checked
 
-  const { data, error } = await svc.rpc('czero_ticket_create', {
+  const { data, error } = await createServiceClient().rpc('czero_ticket_create', {
     p_residence_id: null, p_unit_id: unit.unitId, p_created_by: caller.userId, p_actor_id: caller.userId, p_actor_role: caller.role, p_actor_name: caller.fullName,
-    p_source: 'portale', p_scope: parsed.draft.scope, p_place: parsed.draft.place, p_description: parsed.draft.description, p_photos: photos,
+    p_source: 'portale', p_scope: parsed.draft.scope, p_place: parsed.draft.place, p_description: parsed.draft.description, p_photos: checked.photos,
   })
   const created = (Array.isArray(data) ? data[0] : data) as
     { ticket_id: string; ticket_number: number; ticket_handler: TicketHandler; ticket_residence_id: string } | null
@@ -98,7 +103,7 @@ export async function createTicket(input: { scope: unknown; place: unknown; desc
     return { ok: false, error: RETRY }
   }
 
-  const base = { ticketId: created.ticket_id, number: created.ticket_number, title: ticketTitle(parsed.draft), where: await ticketWhere(unit.unitId) }
+  const base = { ticketId: created.ticket_id, number: created.ticket_number, title: ticketHeadline(parsed.draft), where: await ticketWhere(unit.unitId) }
   const handlerName = created.ticket_handler === 'impresa' ? 'L’impresa è stata avvisata' : 'L’amministratore è stato avvisato'
   await Promise.all([
     notifyResident(caller.userId, { ...base, heading: 'Segnalazione ricevuta', body: `${handlerName}. Ti scriviamo quando c’è una novità.` }),
@@ -128,12 +133,12 @@ export async function answerTicket(input: { id: unknown; solved: unknown; note: 
 
   const supabase = await createClient()
   const { data, error } = await supabase
-    .from('tickets').select('id, residence_id, unit_id, number, scope, place, status, confirmed_at, has_resident, handler').eq('id', input.id).maybeSingle()
+    .from('tickets').select('id, residence_id, unit_id, number, description, status, confirmed_at, has_resident, handler').eq('id', input.id).maybeSingle()
   if (error) {
     console.error(`${action}: lettura fallita`, { userId: caller.userId, error })
     return { ok: false, error: 'Non è stato possibile salvare la risposta. Riprova tra poco.' }
   }
-  const t = data as Pick<TicketRow, 'id' | 'residence_id' | 'unit_id' | 'number' | 'scope' | 'place' | 'status' | 'confirmed_at' | 'has_resident' | 'handler'> | null
+  const t = data as Pick<TicketRow, 'id' | 'residence_id' | 'unit_id' | 'number' | 'description' | 'status' | 'confirmed_at' | 'has_resident' | 'handler'> | null
   if (!t) return { ok: false, error: 'Segnalazione non trovata.' }
   if (!awaitsConfirmation(t)) return { ok: false, error: 'Hai già risposto, oppure lo stato è cambiato. Aggiorna la pagina.' }
 
@@ -149,7 +154,7 @@ export async function answerTicket(input: { id: unknown; solved: unknown; note: 
   if (!done) return { ok: false, error: 'Lo stato è cambiato nel frattempo. Aggiorna la pagina.' }
 
   await notifyHandler(t.residence_id, t.handler, {
-    ticketId: t.id, number: t.number, title: ticketTitle(t), where: await ticketWhere(t.unit_id),
+    ticketId: t.id, number: t.number, title: ticketHeadline(t), where: await ticketWhere(t.unit_id),
     heading: input.solved ? 'Problema risolto, confermato' : 'Il problema c’è ancora',
     body: input.solved ? 'Il residente ha confermato che è tutto a posto.' : note || 'Il residente dice che il problema c’è ancora. La trovi in Da fare.',
   })
@@ -157,17 +162,16 @@ export async function answerTicket(input: { id: unknown; solved: unknown; note: 
   return { ok: true }
 }
 
-const VISIT_ACTIONS: readonly ResidentVisitAction[] = ['orario_scelto', 'orario_alternativo', 'richiamata_chiesta', 'visita_saltata']
+const VISIT_ACTIONS: readonly ResidentVisitAction[] = ['orario_scelto', 'orario_alternativo', 'visita_saltata']
 const VISIT_TITLES: Record<ResidentVisitAction, string> = {
-  orario_scelto: 'Appuntamento confermato dal residente',
+  orario_scelto: 'Il residente ha scelto l’orario',
   orario_alternativo: 'Il residente chiede un altro orario',
-  richiamata_chiesta: 'Il residente chiede di essere richiamato',
   visita_saltata: 'Il tecnico non è arrivato',
 }
 const SAVE_RETRY = 'Non è stato possibile salvare. Riprova tra poco.'
 const CHANGED = 'La situazione è cambiata nel frattempo. Aggiorna la pagina.'
 
-/** Il residente e la visita: sceglie, chiede un altro orario, chiede di essere richiamato, dice che nessuno è venuto. */
+/** Il residente e la visita: sceglie, chiede un altro orario, dice che nessuno è venuto. */
 export async function answerVisit(input: { id: unknown; action: unknown; seen: unknown; slot?: unknown; note?: unknown }): Promise<{ ok: true } | Fail> {
   const name = 'answerVisit'
   const caller = await requireCaller(name, ['client'])
@@ -176,12 +180,12 @@ export async function answerVisit(input: { id: unknown; action: unknown; seen: u
   if (!action || typeof input.id !== 'string') return { ok: false, error: 'Risposta non valida.' }
 
   const { data, error } = await (await createClient())
-    .from('tickets').select('id, residence_id, unit_id, number, scope, place, status, handler, visit_state, visit_reply_by, visit_access, appointment_date, appointment_time, appointment_end').eq('id', input.id).maybeSingle()
+    .from('tickets').select('id, residence_id, unit_id, number, description, status, handler, visit_state, visit_reply_by, visit_access, appointment_date, appointment_time, appointment_end').eq('id', input.id).maybeSingle()
   if (error) {
     console.error(`${name}: lettura fallita`, { userId: caller.userId, error })
     return { ok: false, error: SAVE_RETRY }
   }
-  const t = data as Pick<TicketRow, 'id' | 'residence_id' | 'unit_id' | 'number' | 'scope' | 'place' | 'status' | 'handler' | 'visit_state' | 'visit_reply_by' | 'visit_access' | 'appointment_date' | 'appointment_time' | 'appointment_end'> | null
+  const t = data as Pick<TicketRow, 'id' | 'residence_id' | 'unit_id' | 'number' | 'description' | 'status' | 'handler' | 'visit_state' | 'visit_reply_by' | 'visit_access' | 'appointment_date' | 'appointment_time' | 'appointment_end'> | null
   if (!t) return { ok: false, error: 'Segnalazione non trovata.' }
   const now = nowIT()
   if (t.status !== 'in_lavorazione' || (t.visit_state ?? '') !== input.seen || !canResidentDo(action, visitOf(t, now), t.visit_access, slotIsOver(t, now))) {
@@ -209,40 +213,53 @@ export async function answerVisit(input: { id: unknown; action: unknown; seen: u
   }
   if (!done) return { ok: false, error: CHANGED }
 
-  const base = { ticketId: t.id, number: t.number, title: ticketTitle(t), where: await ticketWhere(t.unit_id) }
-  const cancelled = t.visit_state === 'confermata' && action !== 'visita_saltata' ? 'Il vecchio orario è annullato: avvisa chi doveva intervenire.' : null
+  const base = { ticketId: t.id, number: t.number, title: ticketHeadline(t), where: await ticketWhere(t.unit_id) }
+  const kept = t.visit_state === 'confermata' && action === 'orario_alternativo' ? 'La visita fissata resta valida finché non accetti il cambio.' : null
   await Promise.all([
     notifyHandler(t.residence_id, t.handler, {
       ...base, heading: VISIT_TITLES[action],
-      body: [payload.fascia ? slotLabel(payload.fascia) : null, note || null, cancelled].filter(Boolean).join('\n') || 'Apri il portale per rispondere.',
+      body: [payload.fascia ? slotLabel(payload.fascia) : null, note || null, kept].filter(Boolean).join('\n') || 'Apri il portale per rispondere.',
     }),
     action === 'orario_scelto' && payload.fascia
-      ? notifyResident(caller.userId, { ...base, heading: 'Appuntamento confermato', body: `Il tecnico arriva ${slotLabel(payload.fascia)}. Serve qualcuno in casa.` })
+      ? notifyResident(caller.userId, { ...base, heading: 'Visita confermata', body: `Il tecnico viene ${slotLabel(payload.fascia)}. Serve qualcuno in casa.` })
       : null,
   ])
   refresh(t.id)
   return { ok: true }
 }
 
-/** Dettagli in più su una segnalazione aperta, senza aprirne un'altra. */
-export async function addTicketDetails(input: { id: unknown; text: unknown }): Promise<{ ok: true } | Fail> {
-  const name = 'addTicketDetails'
+/** Il residente aggiunge un aggiornamento, oppure risponde alla domanda che ha davanti (`question`). */
+export async function sendToHandler(input: { id: unknown; text: unknown; photos?: unknown; question?: unknown; cannot?: unknown }): Promise<{ ok: true } | Fail> {
+  const name = 'sendToHandler'
   const caller = await requireCaller(name, ['client'])
   if ('error' in caller) return { ok: false, error: caller.error }
   if (typeof input.id !== 'string') return { ok: false, error: 'Segnalazione non trovata.' }
+  const answering = typeof input.question === 'string'
+  const cannot = answering && input.cannot === true
   const text = cleanTicketText(input.text)
-  if (text.length < 5) return { ok: false, error: 'Scrivi qualche parola in più.' }
-  const { data: t, error } = await (await createClient())
-    .from('tickets').select('id, residence_id, unit_id, number, scope, place, status, handler').eq('id', input.id).maybeSingle()
+  const count = Array.isArray(input.photos) ? input.photos.length : 0
+  if (!text && count === 0 && !cannot) return { ok: false, error: answering ? 'Scrivi la risposta o aggiungi una foto.' : 'Scrivi cosa è cambiato o aggiungi una foto.' }
+
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from('tickets').select('id, residence_id, unit_id, number, description, status, handler, question').eq('id', input.id).maybeSingle()
   if (error) {
     console.error(`${name}: lettura fallita`, { userId: caller.userId, error })
     return { ok: false, error: SAVE_RETRY }
   }
+  const t = data as Pick<TicketRow, 'id' | 'residence_id' | 'unit_id' | 'number' | 'description' | 'status' | 'handler' | 'question'> | null
   if (!t) return { ok: false, error: 'Segnalazione non trovata.' }
-  if (!isOpenTicket(t.status)) return { ok: false, error: CHANGED }
+  if (!isOpenTicket(t.status) || (answering && t.question !== input.question)) return { ok: false, error: CHANGED }
+
+  const unit = await getActiveUnitId(supabase, caller.userId, name)
+  if ('error' in unit) return { ok: false, error: unit.error }
+  const checked = await checkPhotos(name, caller.userId, unit.unitId, input.photos)
+  if (!checked.ok) return checked
+
   const { data: done, error: actError } = await createServiceClient().rpc('czero_ticket_act', {
-    p_ticket_id: t.id, p_event: 'dettagli_aggiunti', p_from: t.status, p_to: t.status,
-    p_actor_id: caller.userId, p_actor_role: caller.role, p_actor_name: caller.fullName, p_data: { testo: text },
+    p_ticket_id: t.id, p_event: answering ? 'risposta' : 'dettagli_aggiunti', p_from: t.status, p_to: t.status,
+    p_actor_id: caller.userId, p_actor_role: caller.role, p_actor_name: caller.fullName,
+    p_data: { ...(text ? { testo: text } : {}), ...(answering ? { domanda: t.question } : {}), ...(cannot ? { non_riesce: true } : {}), foto: checked.photos },
   })
   if (actError) {
     console.error(`${name}: scrittura fallita`, { userId: caller.userId, ticketId: t.id, actError })
@@ -250,8 +267,9 @@ export async function addTicketDetails(input: { id: unknown; text: unknown }): P
   }
   if (!done) return { ok: false, error: CHANGED }
   await notifyHandler(t.residence_id, t.handler, {
-    ticketId: t.id, number: t.number, title: ticketTitle(t as Pick<TicketRow, 'scope' | 'place'>), where: await ticketWhere(t.unit_id),
-    heading: 'Il residente ha aggiunto dettagli', body: text,
+    ticketId: t.id, number: t.number, title: ticketHeadline(t), where: await ticketWhere(t.unit_id),
+    heading: answering ? 'Il residente ha risposto' : 'Il residente ha aggiunto un aggiornamento',
+    body: [cannot ? 'Non riesce a farlo.' : null, text || null, checked.photos.length > 0 ? 'Le foto sono nel portale.' : null].filter(Boolean).join('\n'),
   })
   refresh(t.id)
   return { ok: true }

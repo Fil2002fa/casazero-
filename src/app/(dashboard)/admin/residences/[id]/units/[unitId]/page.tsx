@@ -26,7 +26,7 @@ import { TICKET_LIST_SELECT, toListRow, toTableRow } from '../../../../segnalazi
 export const metadata: Metadata = { title: 'Scheda unità' }
 
 type Supplier = { id: string; name: string; phone: string | null; email: string | null }
-type Member = { ended_at: string | null; is_primary: boolean; started_at: string | null; profiles: { full_name: string | null; phone: string | null } | null }
+type Member = { ended_at: string | null; is_primary: boolean; started_at: string | null; profiles: { full_name: string | null } | null }
 
 const TONE: Record<SheetTone, string> = {
   overdue: 'text-status-overdue', soon: 'text-status-inprogress', calm: 'text-neutral-500', reminder: 'text-status-reminder',
@@ -57,7 +57,7 @@ export default async function SchedaUnitaPage({ params }: { params: Promise<{ id
 
   const { data: unit, error } = await supabase
     .from('units')
-    .select('id, label, floor, delivery_date, residences(name), invites(expires_at, used_at), unit_members!left(ended_at, is_primary, started_at, profiles(full_name, phone))')
+    .select('id, label, floor, delivery_date, residences(name), invites(expires_at, used_at), unit_members!left(ended_at, is_primary, started_at, profiles(full_name))')
     .eq('id', unitId).eq('residence_id', id).maybeSingle()
   if (error && error.code !== '22P02') {
     console.error('[scheda unità] lettura fallita', { unitId, error })
@@ -85,7 +85,7 @@ export default async function SchedaUnitaPage({ params }: { params: Promise<{ id
     .flatMap(i => { const x = i.sistema === s ? normalizeEmbed<Supplier>(i.suppliers) : null; return x ? [x] : [] })
   const members = (unit.unit_members ?? []) as unknown as Member[]
   const active = members.filter(m => m.ended_at === null)
-  const ticketRows = sortQueue(((tickets.data ?? []) as unknown as Record<string, unknown>[]).map(toListRow), now).map(t => toTableRow(t, now))
+  const ticketRows = sortQueue(((tickets.data ?? []) as unknown as Record<string, unknown>[]).map(t => toListRow(t)), now).map(t => toTableRow(t, now))
   const missing = SISTEMI.filter(x => IN_HOME.includes(x) && !systems.some(y => y.sistema === x))
   const activeInvites = ((unit.invites ?? []) as { expires_at: string; used_at: string | null }[]).filter(i => !i.used_at && new Date(i.expires_at) > new Date()).length
   const history = (completions.data ?? []).map(c => ({
@@ -114,7 +114,7 @@ export default async function SchedaUnitaPage({ params }: { params: Promise<{ id
       {ticketRows.length > 0 && (
         <section aria-label="Segnalazioni">
           <h2 className="text-lg font-semibold text-text-primary mb-3">Segnalazioni</h2>
-          <TicketTable rows={ticketRows} />
+          <TicketTable rows={ticketRows} label="Segnalazioni dell’unità" />
         </section>
       )}
 
@@ -210,11 +210,6 @@ export default async function SchedaUnitaPage({ params }: { params: Promise<{ id
             {active.map((m, i) => (
               <li key={i} className="text-sm">
                 <p className="text-neutral-900">{m.profiles?.full_name ?? 'Nome non indicato'}</p>
-                {m.profiles?.phone && (
-                  <a href={`tel:${m.profiles.phone.replace(/[^\d+]/g, '')}`} className={cn(LINK, 'inline-flex items-center gap-2 min-h-11 lg:min-h-6')}>
-                    <Phone className="w-4 h-4" strokeWidth={1.6} aria-hidden="true" />{m.profiles.phone}
-                  </a>
-                )}
               </li>
             ))}
           </ul>

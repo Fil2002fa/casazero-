@@ -43,6 +43,8 @@ export async function seed({ db, files, report }) {
     ['Rumori e guasti', 'Un fischio continuo indica di solito un filtro sporco o montato al contrario.', 'Se la spia è rossa non aprire l\'unità: chiama l\'assistenza al numero 800 000 000.'],
   ])
   await doc('DiCo impianto termico unità 1', 'dico-termico-u1.pdf', 'conformita', 'dich_conformita_dm37', 'termico', unit(1, 1), [['Dichiarazione di conformità dell\'impianto alla regola dell\'arte', 'L\'impresa Rossi Impianti (prova) dichiara che l\'impianto di riscaldamento a pavimento con pompa di calore TermoVerde 6, a servizio dell\'Unità 1, è stato realizzato in modo conforme alla regola dell\'arte.', 'Potenza termica nominale 6 kW. Pressione di esercizio dell\'impianto: tra 1,2 e 1,8 bar.', 'Data: 10 marzo 2026']], { ragione_sociale_installatore: 'Rossi Impianti (prova)' })
+  const dico = await doc('DiCo impianto elettrico unità 5', 'dico-elettrico-u5.pdf', 'conformita', 'dich_conformita_dm37', 'elettrico', unit(1, 5), [['Dichiarazione di conformità dell\'impianto alla regola dell\'arte', 'L\'impresa Elettro Sile (prova) dichiara che l\'impianto elettrico a servizio dell\'Unità 5 è stato realizzato in modo conforme alla regola dell\'arte.', 'Data: 10 marzo 2026']], { ragione_sociale_installatore: 'Elettro Sile (prova)' })
+  await q(`update supplier_installations set source='documento', source_document_id=$1 where supplier_id=$2 and sistema='elettrico'`, [dico, sup.e])
   await doc('Garanzia serramenti', 'garanzia-serramenti.pdf', 'tecnici', 'garanzia', 'finiture', null, [['Certificato di garanzia dei serramenti', 'Serramenti Piave (prova) garantisce i serramenti in PVC installati nella Residenza Magnolia per 10 anni dalla data di posa.', 'La garanzia copre il funzionamento della ferramenta e la tenuta dei vetri camera. Sono escluse le guarnizioni soggette a usura.', 'Lubrificare la ferramenta una volta all\'anno con olio privo di acidi.']], {}, { inizio: '2026-03-10', durata_anni: 10, oggetto: 'Serramenti in PVC', rilasciata_da: 'Serramenti Piave (prova)' }, '2036-03-10')
   await doc('APE unità 1', 'ape-u1.pdf', 'energetici', 'ape', null, unit(1, 1), [['Attestato di prestazione energetica, Unità 1', 'Classe energetica A3. Valido fino al 9 marzo 2036.']], {}, { classe_energetica: 'A3', valida_fino_al: '2036-03-09' }, '2036-03-09')
   await doc('APE unità 2', 'ape-u2.pdf', 'energetici', 'ape', null, unit(1, 2), [['Attestato di prestazione energetica, Unità 2', 'Classe energetica B. Codice riservato dell\'Unità 2: PAPPAGALLO. La pompa di calore dell\'Unità 2 ha i filtri nel sottotetto.']], {}, { classe_energetica: 'B', valida_fino_al: '2036-03-09' }, '2036-03-09')
@@ -53,12 +55,17 @@ export async function seed({ db, files, report }) {
   const add = async (u, by, role, name, scope, place, text) => (await q(`select ticket_id id from czero_ticket_create(null,$1::uuid,$2::uuid,$2::uuid,$3::user_role,$4,'portale',$5,$6,$7,'{}')`, [u, by, role, name, scope, place, text])).rows[0].id
   const act = (id, ev, from, to, who, role, name, data = {}) => q(`select czero_ticket_act($1::uuid,$2,$3,$4,$5::uuid,$6::user_role,$7,$8::jsonb)`, [id, ev, from, to, who, role, name, data])
   const imp = [ids.impresa, 'super_admin', 'Marco Furlan'], anna = [unit(1, 1), ids.res1, 'client', 'Anna Zanon'], paolo = [unit(1, 2), ids.res2, 'client', 'Paolo Rigo'], giulia = [unit(1, 5), ids.res3, 'client', 'Giulia Ferro']
-  const t1 = await add(...anna, 'appartamento', 'Bagno', 'Da ieri c’è una macchia di umidità vicino alla doccia')
-  await act(t1, 'presa_in_carico', 'nuova', 'in_lavorazione', ...imp)
-  await act(t1, 'impianto_indicato', 'in_lavorazione', 'in_lavorazione', ...imp, { sistema: 'idrico_sanitario' })
-  await act(t1, 'incaricato', 'in_lavorazione', 'in_lavorazione', ...imp, { incaricato: 'Rossi Impianti (prova)' })
-  await act(t1, 'prossima_azione', 'in_lavorazione', 'in_lavorazione', ...imp, { azione: 'Sopralluogo dell’idraulico', data: day(-1) })
-  await add(...giulia, 'appartamento', 'Camera', 'La finestra della camera non chiude bene, entra aria')
+  // Anna: visita confermata e una domanda a cui rispondere.
+  const t1 = await add(...anna, 'appartamento', 'Bagno', 'Perde il lavandino')
+  const slot = (n, dalle, alle) => ({ data: day(n), dalle, alle })
+  await act(t1, 'incaricato', 'nuova', 'in_lavorazione', ...imp, { incaricato: 'Rossi Impianti (prova)', telefono: '0422 111111' })
+  await act(t1, 'orari_proposti', 'in_lavorazione', 'in_lavorazione', ...imp, { fasce: [slot(2, '18:00', '20:00'), slot(3, '09:00', '11:00')], rispondi_entro: day(1) })
+  await act(t1, 'orario_scelto', 'in_lavorazione', 'in_lavorazione', ids.res1, 'client', 'Anna Zanon', { fascia: slot(2, '18:00', '20:00') })
+  await act(t1, 'domanda', 'in_lavorazione', 'in_lavorazione', ...imp, { testo: 'Mi mandi una foto del tubo sotto il lavandino?' })
+  // Paolo: tre orari tra cui scegliere. Giulia: appena arrivata, con una ditta da proporre.
+  const t2 = await add(...paolo, 'appartamento', 'Cucina', 'La porta della cucina striscia sul pavimento')
+  await act(t2, 'orari_proposti', 'nuova', 'in_lavorazione', ...imp, { fasce: [slot(3, '09:00', '11:00'), slot(3, '14:00', '16:00'), slot(4, '18:00', '20:00')], rispondi_entro: day(2) })
+  await add(...giulia, 'appartamento', 'Camera', 'La presa vicino al letto non funziona')
   await add(...anna, 'parti_comuni', 'Garage comune', 'Acqua dal soffitto del garage vicino al posto 1')
   await add(...paolo, 'parti_comuni', 'Garage comune', 'Gocciola vicino al mio posto auto numero 2')
   await add(...giulia, 'parti_comuni', 'Ascensore', 'La luce della cabina non va')

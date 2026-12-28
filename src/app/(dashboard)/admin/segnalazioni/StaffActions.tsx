@@ -8,7 +8,6 @@ import { actOnGroup } from './actions'
 
 const LABELS: Partial<Record<FormAction, string>> = {
   aggiornamento: 'Scrivi ai residenti',
-  incaricato: 'Chi va sul posto',
   risolta: 'Segna come risolte',
   respinta: 'Non serve intervenire',
 }

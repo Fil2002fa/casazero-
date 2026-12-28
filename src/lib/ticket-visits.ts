@@ -1,10 +1,10 @@
 /**
- * La visita di una segnalazione (063_ticket_visits.sql): fasce, situazione,
+ * La visita di una segnalazione (063_ticket_visits.sql, 064_ticket_questions.sql): fasce, situazione,
  * date scritte per esteso. Funzioni pure, uguali su server e browser: nessun
  * toLocaleDateString. `now` è sempre nowIT(), ora italiana.
  */
 export type Slot = { data: string; dalle: string; alle: string }
-export type VisitState = 'proposta' | 'alternativa' | 'richiamata' | 'confermata' | 'da_riprogrammare'
+export type VisitState = 'proposta' | 'alternativa' | 'confermata' | 'da_riprogrammare'
 /** Come la 063, più le due situazioni che dipendono dall'ora: nessuno deve scriverle. */
 export type Visit = VisitState | 'nessuna' | 'proposta_scaduta' | 'da_verificare'
 
@@ -30,9 +30,9 @@ export function dayLongIT(iso: string | null | undefined): string {
 
 const hour = (h: string) => h.replace(/^0/, '').replace(/:00$/, '')
 
-/** 'Arrivo tra le 9 e le 11'. È l'arrivo, non la durata dei lavori. */
+/** 'dalle 9 alle 11'. È quando arriva, non la durata dei lavori. */
 export function arrivalLabel(s: Slot): string {
-  return s.alle ? `tra le ${hour(s.dalle)} e le ${hour(s.alle)}` : `alle ${hour(s.dalle)}`
+  return s.alle ? `dalle ${hour(s.dalle)} alle ${hour(s.alle)}` : `alle ${hour(s.dalle)}`
 }
 export function slotLabel(s: Slot): string {
   return `${dayLongIT(s.data)}, ${arrivalLabel(s)}`
@@ -67,7 +67,7 @@ export function slotIsOver(t: { appointment_date: string | null; appointment_tim
   return t.appointment_date !== null && `${t.appointment_date}T${t.appointment_end ?? t.appointment_time}` <= now
 }
 
-export type ResidentVisitAction = 'orario_scelto' | 'orario_alternativo' | 'richiamata_chiesta' | 'visita_saltata'
+export type ResidentVisitAction = 'orario_scelto' | 'orario_alternativo' | 'visita_saltata'
 
 /** Cosa può fare il residente in ogni situazione. La stessa regola è in czero_ticket_act. */
 export function canResidentDo(action: ResidentVisitAction, visit: Visit, access: boolean, over: boolean): boolean {
@@ -75,7 +75,29 @@ export function canResidentDo(action: ResidentVisitAction, visit: Visit, access:
     case 'orario_scelto': return visit === 'proposta'
     case 'visita_saltata': return visit === 'da_verificare' && access && over
     case 'orario_alternativo':
-    case 'richiamata_chiesta':
-      return visit === 'proposta' || visit === 'proposta_scaduta' || visit === 'alternativa' || visit === 'richiamata' || (visit === 'confermata' && access)
+      return visit === 'proposta' || visit === 'proposta_scaduta' || visit === 'alternativa' || (visit === 'confermata' && access)
   }
+}
+
+/** Sposta un'ora di mezz'ora alla volta, tra le 6 e le 22. Vuota: parte da `start`. */
+export function stepHour(h: string, by: 30 | -30, start = '09:00'): string {
+  const m = /^(\d{2}):(\d{2})$/.exec(h)
+  if (!m) return start
+  const t = Math.min(22 * 60, Math.max(6 * 60, Number(m[1]) * 60 + Number(m[2]) + by))
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
+}
+
+/** Ora scritta a mano: '9', '930', '18.30', '18:30' → 'HH:MM'. Altrimenti null. */
+export function readHour(text: string): string | null {
+  const m = /^(\d{1,2})(?:[:., ]?(\d{2}))?$/.exec(text.trim())
+  if (!m) return null
+  const h = `${m[1].padStart(2, '0')}:${m[2] ?? '00'}`
+  return HOUR.test(h) ? h : null
+}
+
+export function addDaysTo(iso: string, n: number): string {
+  const d = new Date(`${iso}T00:00:00Z`)
+  if (Number.isNaN(d.getTime())) return ''
+  d.setUTCDate(d.getUTCDate() + n)
+  return d.toISOString().slice(0, 10)
 }
