@@ -53,7 +53,7 @@ async function enter(key, { phone = ['anna', 'paolo'].includes(key), at = '/' } 
   const p = await c.newPage(); p.problems = []
   p.on('pageerror', e => p.problems.push(`errore nella pagina: ${e.message.slice(0, 200)}`))
   p.on('console', m => { if (m.type() === 'error' && !/404 \(Not Found\)|ERR_INTERNET_DISCONNECTED|status of (4|5)\d\d|\[segnalazioni\] invio fallito|Failed to fetch RSC payload|\[(classifica|estrai|bozza[^\]]*)\] /.test(m.text())) p.problems.push(m.text().slice(0, 200)) })
-  if (key) { await p.goto(START); await p.locator(`a[href^="/entra/${key}"]`).click(); await p.waitForURL(`${APP}/**`) }
+  if (key) { await p.goto(START); await p.locator(`a[href^="/entra/${key}"]`).click(); await p.waitForURL(['marco', 'laura'].includes(key) ? `${APP}/admin/**` : `${APP}/**`) }
   if (at !== '/' || !key) await p.goto(at.startsWith('http') ? at : APP + at)
   opened.push(p); return p
 }
