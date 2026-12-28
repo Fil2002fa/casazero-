@@ -1,19 +1,13 @@
-import type { Metadata } from 'next'
+import { cache } from 'react'
 import { createClient } from '@/lib/supabase/server'
-import { requireProfile } from '@/lib/auth'
-import { redirect } from 'next/navigation'
 import { getActiveMembership } from '@/lib/resident-unit'
 import {
   isCountable, isAwaitingDelivery, resolveCompletionMode, resolveFrequencyMonths,
   resolveObligationType, resolveLiveStatus, todayISO,
   type LiveStatusItem,
 } from '@/lib/maintenance-status'
-import { ManutenzioniList, type ListItem } from './ManutenzioniList'
 import type { ObligationType } from '@/types/database'
-import { MaintenanceHeader } from './MaintenanceHeader'
-import styles from './maintenance-v5.module.css'
-
-export const metadata: Metadata = { title: 'Manutenzioni' }
+import type { ListItem } from './plan'
 
 type ItemRow = LiveStatusItem & {
   id: string
@@ -30,16 +24,20 @@ type ItemRow = LiveStatusItem & {
   }) | null
 }
 
-export default async function ManutenzioniPage() {
-  const profile = await requireProfile()
+export type ResidentPlan =
+  | { state: 'error' }
+  | { state: 'no-unit' }
+  | { state: 'ok'; items: ListItem[]; today: string; residenceName: string; unitLabel: string }
 
-  if (profile.role === 'super_admin') redirect('/admin/residences')
-  if (profile.role === 'admin') redirect('/admin/manutenzioni')
-
+/**
+ * Il piano di chi abita. Lo leggono il layout (elenco) e la pagina (prima voce, da
+ * computer): in cache(), quindi una lettura sola per richiesta.
+ */
+export const loadResidentPlan = cache(async (profileId: string): Promise<ResidentPlan> => {
   const supabase = await createClient()
 
   // Prima la membership (già letta dal layout, in cache), poi le voci col perimetro esplicito.
-  const { data: membership, error: membershipError } = await getActiveMembership(profile.id)
+  const { data: membership, error: membershipError } = await getActiveMembership(profileId)
   const scope = membership?.units as unknown as { residence_id: string } | null
 
   const { data: rawItems, error: itemsError } = membership && scope
@@ -58,30 +56,9 @@ export default async function ManutenzioniPage() {
 
   if (membershipError || itemsError) {
     console.error('[manutenzioni] Errore caricamento lista', { membershipError, itemsError })
-    return (
-      <div className={styles.listPage}>
-        <MaintenanceHeader residenceName="Residenza non disponibile" unitLabel="" />
-        <div className={styles.view}>
-          <h1 className={styles.pageTitle}>Manutenzioni</h1>
-          <p role="alert" className={styles.lead}>Non è stato possibile caricare il piano. Riprova ricaricando la pagina.</p>
-        </div>
-      </div>
-    )
+    return { state: 'error' }
   }
-
-  if (!membership) {
-    return (
-      <div className={styles.listPage}>
-        <MaintenanceHeader residenceName="Nessuna unità associata" unitLabel="" />
-        <div className={styles.view}>
-          <h1 className={styles.pageTitle}>Manutenzioni</h1>
-          <p className={styles.lead}>
-            Non sei ancora associato a nessuna unità. Contatta il costruttore.
-          </p>
-        </div>
-      </div>
-    )
-  }
+  if (!membership) return { state: 'no-unit' }
 
   const unit = membership.units as unknown as { residence_id: string; label: string; residences: { name: string } | null } | null
 
@@ -119,23 +96,5 @@ export default async function ManutenzioniPage() {
     historyUnavailable: Boolean(historyError) || (resolveCompletionMode(i) !== 'promemoria' && !lastExecution.has(i.id)),
   })
 
-  return (
-    <div className={styles.listPage}>
-      <MaintenanceHeader residenceName={unit?.residences?.name ?? 'La tua residenza'} unitLabel={unit?.label ?? ''} />
-      <div className={styles.view}>
-        <header>
-          <p className={styles.eyebrow}>Il tuo piano casa</p>
-          <h1 className={styles.pageTitle}>Manutenzioni</h1>
-          <p className={styles.lead}>Le cose da fare, quelle in arrivo e gli interventi del condominio. Tutto in un posto.</p>
-        </header>
-
-        <ManutenzioniList
-          items={items.map(toListItem)}
-          today={today}
-          residenceName={unit?.residences?.name ?? 'La tua residenza'}
-          unitLabel={unit?.label ?? ''}
-        />
-      </div>
-    </div>
-  )
-}
+  return { state: 'ok', items: items.map(toListItem), today, residenceName: unit?.residences?.name ?? 'La tua residenza', unitLabel: unit?.label ?? '' }
+})

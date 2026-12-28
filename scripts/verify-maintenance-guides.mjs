@@ -284,7 +284,7 @@ for (const asset of allAssets.filter(Boolean)) {
 }
 
 const experience = readFileSync(new URL('../src/app/(app)/manutenzioni/[id]/guida/GuideExperience.tsx', import.meta.url), 'utf8')
-const detailPage = readFileSync(new URL('../src/app/(app)/manutenzioni/[id]/page.tsx', import.meta.url), 'utf8')
+const detailPage = readFileSync(new URL('../src/app/(app)/manutenzioni/MaintenanceDetail.tsx', import.meta.url), 'utf8')
 const guidePage = readFileSync(new URL('../src/app/(app)/manutenzioni/[id]/guida/page.tsx', import.meta.url), 'utf8')
 // Esegue la vera pagina server con letture simulate, senza Next o database.
 // Verifica anche la query della membership, non solo il predicato puro.

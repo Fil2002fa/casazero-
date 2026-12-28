@@ -2,61 +2,17 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { Building2, ChevronRight, Search, Wrench, Wind, Droplets, ShieldCheck, AlertTriangle, Clock, Check } from 'lucide-react'
-import type { CompletionMode, MaintenanceStatus, ObligationType } from '@/types/database'
 import { PromemoriaBadge } from '@/components/ui/Badge'
 import { AWAITING_DELIVERY_LABEL } from '@/lib/maintenance-status'
 import { MODE_LABELS, OBLIGATION_LABELS } from '@/lib/maintenance-labels'
 import styles from './maintenance-v5.module.css'
 import { pluralize } from '@/lib/pluralize'
+import { dateLongIT } from '@/lib/ticket-visits'
+import { useIsDesktop } from '@/lib/useIsDesktop'
 import { CompletionSheet } from './CompletionSheet'
-
-export type ListItem = {
-  id: string
-  title: string
-  category: string
-  obligationType: ObligationType | null
-  frequencyMonths: number | null
-  status: MaintenanceStatus
-  isAwaitingDelivery: boolean
-  mode: CompletionMode | null
-  unitId: string | null
-  residenceId: string
-  lastCompletedAt: string | null
-  historyUnavailable: boolean
-  nextDueDate: string | null
-}
-
-type Bucket = 'overdue' | 'soon' | 'future' | 'progress' | 'delivery' | 'reminder'
-const GROUPS: { key: Bucket; label: string }[] = [
-  { key: 'overdue', label: 'Scadute' },
-  { key: 'soon', label: 'Entro 30 giorni' },
-  { key: 'progress', label: 'In corso' },
-  { key: 'future', label: 'Più avanti' },
-  { key: 'delivery', label: AWAITING_DELIVERY_LABEL },
-  { key: 'reminder', label: 'Consigli per la casa' },
-]
-const FILTERS = [
-  { key: 'all', label: 'Tutte' },
-  { key: 'attention', label: 'Da fare' },
-  { key: 'common', label: 'Parti comuni' },
-] as const
-
-const RESIDENT_MODE_LABELS: Record<CompletionMode, string> = {
-  residente: 'Tocca a te',
-  amministratore: 'Se ne occupa l’amministratore',
-  promemoria: 'Solo promemoria',
-}
-
-// Un'unica classificazione alimenta riepilogo, filtri e gruppi.
-function listBucket(item: ListItem, today: string, horizon: string): Bucket {
-  if (item.mode === 'promemoria') return 'reminder'
-  if (item.status === 'in_corso') return 'progress'
-  if (item.isAwaitingDelivery || !item.nextDueDate) return 'delivery'
-  if (item.status === 'scaduta') return 'overdue'
-  if (item.nextDueDate >= today && item.nextDueDate <= horizon) return 'soon'
-  return 'future'
-}
+import { FILTERS, GROUPS, RESIDENT_MODE_LABELS, inPlanOrder, listBucket, planHorizon, type Bucket, type ListItem } from './plan'
 
 function dateLabel(value: string): string {
   return new Date(value.length === 10 ? `${value}T00:00:00Z` : value).toLocaleDateString('it-IT', {
@@ -71,18 +27,30 @@ function TaskIcon({ category, common }: { category: string; common: boolean }) {
   return <Icon aria-hidden="true" size={22} strokeWidth={1.8} />
 }
 
-export function ManutenzioniList({ items, today, residenceName, unitLabel }: {
+/** Da computer: la data in una riga, al posto di etichette e tabella del telefono. */
+function rowWhen(item: ListItem, bucket: Bucket): string | null {
+  if (bucket === 'reminder') return null
+  if (item.unitId === null && item.mode === 'amministratore' && bucket !== 'overdue') return RESIDENT_MODE_LABELS.amministratore
+  if (bucket === 'delivery' || !item.nextDueDate) return AWAITING_DELIVERY_LABEL
+  return bucket === 'overdue' ? `Scaduta il ${dateLongIT(item.nextDueDate)}` : bucket === 'progress' ? `In corso, prevista il ${dateLongIT(item.nextDueDate)}` : dateLongIT(item.nextDueDate)
+}
+
+export function ManutenzioniList({ items, today, residenceName, unitLabel, selectedId, onEmpty }: {
   items: ListItem[]
   today: string
   residenceName: string
   unitLabel: string
+  /** Voce aperta a destra, da computer. */
+  selectedId: string | null
+  /** Nessuna voce in elenco: il dettaglio accanto non deve restare quello di prima. */
+  onEmpty: (empty: boolean) => void
 }) {
+  const router = useRouter()
+  const desktop = useIsDesktop()
   const [sheetItem, setSheetItem] = useState<ListItem | null>(null)
   const [filter, setFilter] = useState<typeof FILTERS[number]['key']>('all')
   const [query, setQuery] = useState('')
-  const horizonDate = new Date(`${today}T00:00:00Z`)
-  horizonDate.setUTCDate(horizonDate.getUTCDate() + 30)
-  const horizon = horizonDate.toISOString().slice(0, 10)
+  const horizon = planHorizon(today)
   const classified = items.map(item => ({ item, bucket: listBucket(item, today, horizon) }))
   const unitItems = classified.filter(({ item }) => item.unitId !== null)
   const overdueCount = unitItems.filter(({ bucket }) => bucket === 'overdue').length
@@ -90,18 +58,28 @@ export function ManutenzioniList({ items, today, residenceName, unitLabel }: {
   const awaitingCount = unitItems.filter(({ bucket }) => bucket === 'delivery').length
   const progressCount = unitItems.filter(({ bucket }) => bucket === 'progress').length
   const attentionCount = overdueCount + soonCount
-  const term = query.trim().toLocaleLowerCase('it')
-  const filtered = classified.filter(({ item, bucket }) => {
-    const matchesFilter = filter === 'all' || (filter === 'common' ? item.unitId === null
+  const match = (which: typeof filter, words: string) => classified.filter(({ item, bucket }) => {
+    const term = words.trim().toLocaleLowerCase('it')
+    const matchesFilter = which === 'all' || (which === 'common' ? item.unitId === null
       : item.unitId !== null && (bucket === 'overdue' || bucket === 'soon'))
     const searchable = [item.title, item.category, item.unitId === null ? 'Parti comuni' : 'Appartamento',
       item.mode ? MODE_LABELS[item.mode] : '', item.mode ? RESIDENT_MODE_LABELS[item.mode] : '',
       item.obligationType ? OBLIGATION_LABELS[item.obligationType] : '']
     return matchesFilter && searchable.join(' ').toLocaleLowerCase('it').includes(term)
   })
+  const filtered = match(filter, query)
+
+  // Da computer elenco e dettaglio stanno insieme: se la voce aperta esce dall'elenco si apre la prima che resta.
+  function narrow(which: typeof filter, words: string) {
+    setFilter(which)
+    setQuery(words)
+    const rows = inPlanOrder(match(which, words))
+    onEmpty(rows.length === 0)
+    if (desktop && rows.length > 0 && !rows.some(r => r.item.id === selectedId)) router.replace(`/manutenzioni/${rows[0].item.id}`, { scroll: false })
+  }
 
   return (
-    <div>
+    <div className={styles.list}>
       <section aria-label="Riepilogo del tuo appartamento" className={styles.overview}>
         <p>La tua casa, oggi</p>
         <h2>
@@ -120,7 +98,7 @@ export function ManutenzioniList({ items, today, residenceName, unitLabel }: {
 
       <div role="group" aria-label="Filtra le manutenzioni" className={styles.filters}>
         {FILTERS.map(option => (
-          <button key={option.key} type="button" aria-pressed={filter === option.key} onClick={() => setFilter(option.key)}
+          <button key={option.key} type="button" aria-pressed={filter === option.key} onClick={() => narrow(option.key, query)}
             className={styles.filter}>
             {option.label}
           </button>
@@ -128,7 +106,7 @@ export function ManutenzioniList({ items, today, residenceName, unitLabel }: {
       </div>
       <div className={styles.search}>
         <Search aria-hidden="true" size={17} />
-        <input type="search" aria-label="Cerca manutenzione" placeholder="Cerca una manutenzione" autoComplete="off" value={query} onChange={event => setQuery(event.target.value)} />
+        <input type="search" aria-label="Cerca manutenzione" placeholder="Cerca una manutenzione" autoComplete="off" value={query} onChange={event => narrow(filter, event.target.value)} />
       </div>
 
       <div aria-live="polite" aria-atomic="true" className="sr-only">{pluralize(filtered.length, 'voce trovata', 'voci trovate')}</div>
@@ -151,13 +129,14 @@ export function ManutenzioniList({ items, today, residenceName, unitLabel }: {
                   <div>
                     {rows.map(({ item, bucket }) => (
                       <div key={item.id} className={styles.card}>
-                        <Link href={`/manutenzioni/${item.id}`} className={styles.cardLink}>
+                        <Link href={`/manutenzioni/${item.id}`} scroll={!desktop} aria-current={item.id === selectedId ? 'true' : undefined} className={styles.cardLink}>
                           <div className={styles.cardTop}>
                             <span className={styles.symbol}>
                               <TaskIcon category={item.category} common={common} />
                             </span>
                             <div className={styles.cardBody}>
                               <h4>{item.title}</h4>
+                              {rowWhen(item, bucket) && <p className={`${styles.rowWhen} ${bucket === 'overdue' ? styles.rowLate : ''}`}>{rowWhen(item, bucket)}</p>}
                               <p>{[item.category, common ? 'Parti comuni' : 'Appartamento'].filter(Boolean).join(' · ')}</p>
                             </div>
                             <ChevronRight aria-hidden="true" size={17} className={styles.arrow} />
@@ -181,7 +160,7 @@ export function ManutenzioniList({ items, today, residenceName, unitLabel }: {
                             )}
                         </Link>
                         {bucket === 'overdue' && item.mode === 'residente' && item.unitId !== null && (
-                          <div className={styles.registration}><button type="button" className={styles.button} onClick={() => setSheetItem(item)}>Registra completamento</button></div>
+                          <div className={styles.registration}><button type="button" className={styles.button} onClick={() => setSheetItem(item)}>Segna come fatta</button></div>
                         )}
                       </div>
                     ))}
@@ -197,11 +176,11 @@ export function ManutenzioniList({ items, today, residenceName, unitLabel }: {
           <Search size={24} aria-hidden="true" />
           <strong>{items.length ? 'Nessun risultato' : 'Nessuna manutenzione nel piano'}</strong>
           <p>{items.length ? 'Prova un altro termine o cambia filtro.' : 'Qui troverai le voci attive della tua casa.'}</p>
-          {items.length > 0 && <button type="button" className={styles.button} onClick={() => { setQuery(''); setFilter('all') }}>Mostra tutte le voci</button>}
+          {items.length > 0 && <button type="button" className={styles.button} onClick={() => narrow('all', '')}>Mostra tutte le voci</button>}
         </div>
       )}
       {sheetItem && (
-        <CompletionSheet open onClose={() => setSheetItem(null)} itemId={sheetItem.id} unitId={sheetItem.unitId!}
+        <CompletionSheet onClose={() => setSheetItem(null)} itemId={sheetItem.id} unitId={sheetItem.unitId!}
           residenceId={sheetItem.residenceId} title={sheetItem.title} residenceName={residenceName} unitLabel={unitLabel} />
       )}
     </div>

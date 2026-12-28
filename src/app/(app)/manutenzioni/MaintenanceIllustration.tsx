@@ -21,12 +21,12 @@ function LoadedIllustration({ asset }: { asset: MaintenanceIllustrationAsset }) 
         width={asset.width}
         height={asset.height}
         sizes="(max-width: 512px) calc(100vw - 80px), 432px"
-        className="h-auto max-h-44 w-full rounded-xl object-contain"
+        className="h-auto max-h-44 w-auto max-w-full rounded-xl"
         loading="eager"
         onLoad={() => setStatus('loaded')}
         onError={() => setStatus('failed')}
       />
-      <figcaption className="mt-2 text-xs leading-relaxed text-text-secondary">Immagine illustrativa</figcaption>
+      <figcaption className="mt-2 text-sm leading-relaxed text-text-secondary">Immagine illustrativa</figcaption>
     </figure>
   )
 }

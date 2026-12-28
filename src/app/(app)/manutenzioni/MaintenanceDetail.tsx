@@ -1,34 +1,29 @@
-import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
-import { ChevronLeft, ChevronDown, CalendarDays, Info, UserRound, FileText, ShieldCheck, Wrench, Phone, BookOpen, ArrowRight } from 'lucide-react'
+import { ChevronLeft, FileText, ShieldCheck, Wrench, Phone, BookOpen } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { createClient } from '@/lib/supabase/server'
 import { requireProfile } from '@/lib/auth'
 import { PromemoriaBadge } from '@/components/ui/Badge'
 import { MAINTENANCE_STATUS_LABELS, OBLIGATION_LABELS } from '@/lib/maintenance-labels'
-import { MaintenanceHeader } from '../MaintenanceHeader'
-import styles from '../maintenance-v5.module.css'
-import { CompletionAction } from '../CompletionAction'
+import { MaintenanceHeader } from './MaintenanceHeader'
+import styles from './maintenance-v5.module.css'
+import { CompletionAction } from './CompletionAction'
 import { N3AdminActions } from '@/components/N3AdminActions'
 import { AwaitingDeliveryNote } from '@/components/AwaitingDelivery'
 import type { ObligationType } from '@/types/database'
 import { formatRegisteredBy } from '@/lib/formatRegisteredBy'
 import { formatFrequency } from '@/lib/formatFrequency'
 import { pluralize } from '@/lib/pluralize'
-import { isResidentGuideAvailable } from '../guide-eligibility'
-import { resolveMaintenanceIllustrations } from '../maintenance-illustrations'
-import { getResidentGuideContent } from './guida/guide-content'
-import { MaintenanceIllustration } from '../MaintenanceIllustration'
+import { isResidentGuideAvailable } from './guide-eligibility'
+import { resolveMaintenanceIllustrations } from './maintenance-illustrations'
+import { getResidentGuideContent } from './[id]/guida/guide-content'
+import { MaintenanceIllustration } from './MaintenanceIllustration'
 import {
   isOverdueLive, isAwaitingDelivery, AWAITING_DELIVERY_LABEL, resolveCompletionMode, resolveFrequencyMonths, resolveLiveStatus,
   resolveObligationType, todayISO,
   type LiveStatusItem,
 } from '@/lib/maintenance-status'
-
-export const metadata: Metadata = { title: 'Dettaglio manutenzione' }
-
-type Params = Promise<{ id: string }>
 
 function formatDate(value: string): string {
   return new Date(value.length === 10 ? `${value}T00:00:00Z` : value).toLocaleDateString('it-IT', {
@@ -45,23 +40,14 @@ function BackLink() {
   )
 }
 
-function InfoSection({ title, icon, children, open = false }: {
-  title: string; icon: ReactNode; children: ReactNode; open?: boolean
-}) {
-  return (
-    <details open={open} className={styles.detailAccordion}>
-      <summary>
-        {icon}
-        <h3>{title}</h3>
-        <ChevronDown aria-hidden="true" size={16} className={styles.detailCaret} />
-      </summary>
-      <div className={styles.detailAccordionContent}>{children}</div>
-    </details>
-  )
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
+function InfoSection({ title, children }: { title: string; children: ReactNode }) {
+  return <section><h2>{title}</h2><p>{children}</p></section>
 }
 
-export default async function ItemDetailPage({ params }: { params: Params }) {
-  const { id } = await params
+/** Una voce del piano: la stessa sul telefono e accanto all'elenco, da computer. */
+export async function MaintenanceDetail({ id }: { id: string }) {
   const profile = await requireProfile()
   const supabase = await createClient()
 
@@ -180,110 +166,58 @@ export default async function ItemDetailPage({ params }: { params: Params }) {
       <MaintenanceHeader residenceName={residence?.name ?? 'La tua residenza'} unitLabel={isCommon ? 'Parti comuni' : unit?.label ?? 'Appartamento'} backToList />
       <div className={`${styles.view} ${styles.detailView}`}>
       <BackLink />
-      <header className={styles.detailHeading}>
-        <p className={styles.eyebrow}>
-          {[tpl?.category, isCommon ? 'Parti comuni' : 'Appartamento'].filter(Boolean).join(' · ')}
-        </p>
-        <div className={styles.detailMeta}>
+      <header className={styles.detailTop}>
+        <div>
           {mode === 'promemoria' ? <PromemoriaBadge frequencyMonths={frequencyMonths} className={styles.detailReminder} />
-            : awaitingDelivery ? <span className={styles.chip}>{AWAITING_DELIVERY_LABEL}</span>
-            : <span className={`${styles.chip} ${status === 'scaduta' ? styles.overdue : status === 'in_corso' ? styles.progress : ''}`}>{MAINTENANCE_STATUS_LABELS[status]}</span>}
-          {obligationType && <span className={`${styles.chip} ${styles[obligationType === 'A' ? 'legal' : obligationType === 'B' ? 'recommended' : 'advice']}`}>{OBLIGATION_LABELS[obligationType]}</span>}
+            : <p className={`${styles.detailWhen} ${status === 'scaduta' && !awaitingDelivery ? styles.rowLate : ''}`}>
+                {awaitingDelivery ? AWAITING_DELIVERY_LABEL
+                  : !formattedDue ? MAINTENANCE_STATUS_LABELS[status]
+                  : <>{status === 'scaduta' ? 'Scaduta il ' : status === 'in_corso' ? 'In corso, prevista il ' : 'Prossima il '}<time dateTime={item.next_due_date!}>{formattedDue}</time></>}
+              </p>}
+          <h1 className={styles.detailTitle}>{tpl?.title ?? 'Manutenzione'}</h1>
+          <p className={styles.detailDescription}>{tpl?.description?.trim() || 'Descrizione non ancora disponibile.'}</p>
+          <p className={styles.detailWho} title={`Registrazione: ${registeredBy}`}>
+            {isCommon ? 'Parti comuni' : 'Il tuo appartamento'}. {mode === 'residente' ? 'Tocca a te' : mode === 'amministratore' ? 'Se ne occupa l’amministratore' : mode === 'promemoria' ? 'Solo promemoria' : registeredBy}{status === 'in_corso' && isAdminMode ? ': l’intervento è in corso' : ''}.
+          </p>
         </div>
-        <h1 className={styles.detailTitle}>{tpl?.title ?? 'Manutenzione'}</h1>
-        <p className={styles.detailDescription}>
-          {tpl?.description?.trim() || 'Descrizione non ancora disponibile.'}
-        </p>
-        <div className={styles.detailMeta}>
-          <span className={styles.chip} title={`Registrazione: ${registeredBy}`}>{mode === 'residente' ? 'Tocca a te' : mode === 'amministratore' ? 'Se ne occupa l’amministratore' : mode === 'promemoria' ? 'Solo promemoria' : registeredBy}</span>
-          {showGuideCard && <span className={styles.chip}>Guida consultiva</span>}
-        </div>
+        <MaintenanceIllustration asset={illustrations?.overview} />
       </header>
 
-      <section aria-labelledby="maintenance-dates" className={styles.detailDates}>
-        <div className={styles.detailDatesHead}>
-          <h2 id="maintenance-dates">{mode === 'promemoria' ? 'Frequenza e interventi' : 'Scadenze e interventi'}</h2>
-          <CalendarDays aria-hidden="true" size={17} />
-        </div>
-        <div className={mode !== 'promemoria' && formattedDue ? styles.detailDatesGrid : styles.detailDatesStack}>
-        {mode !== 'promemoria' && (formattedDue ? (
-          <div>
-            <p className={styles.detailStatLabel}>{status === 'scaduta' ? 'Scaduta il' : status === 'in_corso' ? 'Intervento in corso · data prevista' : 'Prossima scadenza'}</p>
-            <p className={styles.detailDue}><time dateTime={item.next_due_date!}>{formattedDue}</time></p>
-          </div>
-        ) : awaitingDelivery ? <AwaitingDeliveryNote shell="app" /> : (
-          <p className={styles.detailHint}>Data non disponibile.</p>
-        ))}
-        <div>
-          <p className={styles.detailStatLabel}>Ultima esecuzione</p>
-          {completionsError ? <p className={styles.detailHint}>Non disponibile: lo storico non è stato caricato.</p>
-            : completions?.[0] ? <p className={styles.detailLast}><time dateTime={completions[0].completed_at}>{formatDate(completions[0].completed_at)}</time></p>
-            : <p className={styles.detailHint}>Nessun intervento registrato.</p>}
-        </div>
-        </div>
-        <div className={styles.detailFrequency}>
-          <p>Frequenza: {frequencyMonths == null ? 'non indicata' : formatFrequency(frequencyMonths)}</p>
-        </div>
-      </section>
-
-      {showGuideCard && (
-        <section aria-labelledby="guide-available-title" className={styles.detailGuide}>
-          <div className={styles.detailGuideHead}>
-            <span className={styles.detailBook}>
-              <BookOpen aria-hidden="true" size={30} />
-            </span>
-            <div className="min-w-0 flex-1">
-              <h2 id="guide-available-title">Guida informativa disponibile</h2>
-              <p>Leggi informazioni utili su {guideContent?.title.toLocaleLowerCase('it-IT')}.</p>
-            </div>
-          </div>
-          <MaintenanceIllustration asset={illustrations?.overview} />
-          <Link href={`/manutenzioni/${item.id}/guida`} className={`${styles.button} ${styles.detailGuideButton}`}>
-            <BookOpen aria-hidden="true" className="h-4 w-4" />
-            Consulta la guida
-            <ArrowRight aria-hidden="true" className="h-4 w-4" />
-          </Link>
-        </section>
+      {awaitingDelivery && <AwaitingDeliveryNote shell="app" />}
+      {membershipError && profile.role === 'client' && mode === 'residente' && !isCommon && (
+        <p role="alert" className={styles.detailNotice}>Non è stato possibile verificare la tua associazione all’unità. La registrazione non è disponibile: riprova ricaricando la pagina.</p>
+      )}
+      {canCompleteResident && !isCommon && (
+        <CompletionAction itemId={item.id} unitId={item.unit_id!} residenceId={item.residence_id} />
       )}
 
-      {((profile.role === 'client' && (isCommon || isAdminMode)) || (membershipError && profile.role === 'client' && mode === 'residente' && !isCommon) || (canCompleteResident && !isCommon)) && (
-      <div className={styles.detailAction}>
-        {profile.role === 'client' && (isCommon || isAdminMode) && (
-          <p className="text-xs leading-relaxed text-text-secondary">Puoi consultare questa manutenzione e il suo storico. Non devi registrare il completamento.
-            {isAdminMode && status === 'in_corso' && ' L’intervento è in corso.'}
-          </p>
+      <dl className={styles.facts}>
+        <div><dt>Quanto spesso</dt><dd>{frequencyMonths == null ? 'Non indicato' : capital(formatFrequency(frequencyMonths))}</dd></div>
+        {obligationType && <div><dt>Tipo</dt><dd>{OBLIGATION_LABELS[obligationType]}</dd></div>}
+        {mode !== 'promemoria' && (
+          <div><dt>Ultima volta</dt><dd>
+            {completionsError ? 'Non disponibile' : completions?.[0] ? <time dateTime={completions[0].completed_at}>{formatDate(completions[0].completed_at)}</time> : 'Mai registrata'}
+          </dd></div>
         )}
-        {membershipError && profile.role === 'client' && mode === 'residente' && !isCommon && (
-          <p role="alert" className="text-sm text-text-secondary">Non è stato possibile verificare la tua associazione all’unità. La registrazione non è disponibile: riprova ricaricando la pagina.</p>
+      </dl>
+
+      <div className={styles.infoGrid}>
+        {showGuideCard && guideContent && (
+          <section aria-labelledby="guide-available-title" className={styles.guideBox}>
+            <h2 id="guide-available-title">Cosa sapere</h2>
+            <ul>{guideContent.steps.map(step => <li key={step.title}>{step.title}</li>)}</ul>
+            <Link href={`/manutenzioni/${item.id}/guida`} className={styles.quiet}>
+              <BookOpen aria-hidden="true" size={18} /> Leggi la guida
+            </Link>
+          </section>
         )}
-        {canCompleteResident && !isCommon && (
-          <CompletionAction itemId={item.id} unitId={item.unit_id!} residenceId={item.residence_id}
-            title={tpl?.title ?? ''} residenceName={residence?.name ?? 'La tua residenza'} unitLabel={unit?.label ?? ''} />
-        )}
+        <div className={styles.infoList}>
+          <InfoSection title="Chi la fa">{tpl?.who_does_it?.trim() || 'Le indicazioni su chi esegue l’intervento non sono ancora disponibili.'}</InfoSection>
+          {tpl?.why_it_matters?.trim() && <InfoSection title="Perché serve">{tpl.why_it_matters}</InfoSection>}
+          {tpl?.what_to_keep?.trim() && <InfoSection title="Cosa conservare">{tpl.what_to_keep}</InfoSection>}
+          {isAdmin && tpl?.technical_notes?.trim() && <InfoSection title="Dettagli tecnici">{tpl.technical_notes}</InfoSection>}
+        </div>
       </div>
-      )}
-
-      <section aria-labelledby="maintenance-info">
-        <h2 id="maintenance-info" className={styles.detailKicker}>Informazioni utili</h2>
-        {tpl?.why_it_matters?.trim() && (
-          <InfoSection title="Perché è importante" open icon={<Info aria-hidden="true" className="h-5 w-5 shrink-0 text-brand-medium" />}>
-            <p>{tpl.why_it_matters}</p>
-          </InfoSection>
-        )}
-        <InfoSection title="Chi esegue l’intervento" icon={<UserRound aria-hidden="true" className="h-5 w-5 shrink-0 text-brand-medium" />}>
-          <p>{tpl?.who_does_it?.trim() || 'Le indicazioni su chi esegue l’intervento non sono ancora disponibili.'}</p>
-        </InfoSection>
-        {tpl?.what_to_keep?.trim() && (
-          <InfoSection title="Cosa conservare" icon={<FileText aria-hidden="true" className="h-5 w-5 shrink-0 text-brand-medium" />}>
-            <p>{tpl.what_to_keep}</p>
-          </InfoSection>
-        )}
-        {isAdmin && tpl?.technical_notes?.trim() && (
-          <InfoSection title="Dettagli tecnici" icon={<Wrench aria-hidden="true" className="h-5 w-5 shrink-0 text-brand-medium" />}>
-            <p>{tpl.technical_notes}</p>
-          </InfoSection>
-        )}
-      </section>
 
       <div className="space-y-5">
         {/* Garanzia */}
@@ -291,7 +225,7 @@ export default async function ItemDetailPage({ params }: { params: Params }) {
           <div className="bg-brand-light rounded-xl p-4 flex gap-3">
             <ShieldCheck className="w-5 h-5 text-brand-medium flex-shrink-0 mt-0.5" strokeWidth={1.6} />
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-medium text-brand-dark uppercase tracking-wide mb-1">Garanzia collegata</p>
+              <p className="text-sm font-semibold text-brand-dark mb-1">Garanzia collegata</p>
               <p className="text-base text-brand-dark leading-relaxed break-words">{item.warranty_info}</p>
             </div>
           </div>
@@ -302,7 +236,7 @@ export default async function ItemDetailPage({ params }: { params: Params }) {
           <div className="bg-surface rounded-xl border border-border p-4 flex gap-3">
             <Wrench className="w-5 h-5 text-text-secondary flex-shrink-0 mt-0.5" strokeWidth={1.6} />
             <div className="flex-1">
-              <p className="text-xs font-medium text-text-secondary uppercase tracking-wide mb-1">Installato da</p>
+              <p className="text-sm font-semibold text-text-secondary mb-1">Installato da</p>
               <p className="text-sm font-medium text-text-primary">{supplier.name}</p>
               {supplier.phone && (
                 <a href={`tel:${supplier.phone}`} className="flex items-center gap-1 text-sm text-brand-medium mt-1">
@@ -325,8 +259,7 @@ export default async function ItemDetailPage({ params }: { params: Params }) {
         {/* Storico */}
         {
           <section id="storico-interventi" aria-labelledby="history-title" className={styles.detailHistory}>
-            <h2 id="history-title" className={styles.detailKicker}>Storico interventi</h2>
-            <p className={styles.detailHint}>Gli ultimi 10 interventi, dal più recente.</p>
+            <h2 id="history-title">Lavori registrati</h2>
             {completionsError ? (
               <p role="alert" className={styles.detailNotice}>Non è stato possibile caricare lo storico e gli allegati. Riprova ricaricando la pagina.</p>
             ) : (completions?.length ?? 0) === 0 && (
