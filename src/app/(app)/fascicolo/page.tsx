@@ -131,7 +131,7 @@ export default async function FascicoloPage() {
           <p className={styles.registerTop}><BookOpen size={14} aria-hidden="true" /> Il tuo registro degli interventi</p>
           <div className={styles.registerBody}>
             <div>
-              <p className={styles.registerValue}>{String(entries.length).padStart(2, '0')}</p>
+              <p className={styles.registerValue}>{entries.length}</p>
               <p className={styles.registerMeta}>{entries.length === 1 ? 'intervento conservato' : 'interventi conservati'}<br />nel fascicolo</p>
             </div>
             <span className={styles.seal}><LockKeyhole size={13} aria-hidden="true" /> Storico permanente</span>

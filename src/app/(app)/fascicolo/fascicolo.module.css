@@ -85,3 +85,28 @@
 .preview { width: 100%; height: 45svh; border: 1px solid var(--color-border); border-radius: 8px; }
 .previewImage { display: block; width: 100%; max-height: 50svh; object-fit: contain; border-radius: 8px; }
 @media (prefers-reduced-motion: reduce) { .page *, .sheetContent * { transition: none; } }
+
+/* Da computer: righe di un registro, sul fondo della pagina. */
+@media (min-width: 1024px) {
+  .page { position: relative; background: none; box-shadow: none; clip-path: none; min-height: 0; font-size: 16px; }
+  .register { display: none; }
+  .exportButton { position: absolute; top: 38px; right: 48px; width: auto; min-height: 48px; margin: 0; padding: 0 22px; border-radius: 8px; border-color: #b9c7bf; font-weight: 600; }
+  .sectionHeading { font: 600 20px/1.4 var(--font-sans); margin: 0 0 4px; }
+  .sectionDescription { font-size: 15px; margin-bottom: 14px; }
+  .filters { gap: 8px; }
+  .filter { border-radius: 8px; border-color: #c9d2cc; color: var(--color-brand-dark); font-size: 15px; }
+  .filter[aria-pressed='true'] { background: #e6efea; border-color: var(--color-brand-dark); color: var(--color-brand-dark); font-weight: 600; }
+  .tools { max-width: 720px; }
+  .records { border-radius: 12px; }
+  .record { align-items: center; gap: 16px; min-height: 60px; padding: 12px 20px; }
+  .recordInfo { display: grid; grid-template-columns: 180px minmax(0, 5fr) minmax(0, 4fr); gap: 20px; align-items: center; }
+  .recordDate, .recordTitle { margin: 0; font-size: 15px; }
+  .recordTitle { font-size: 16px; }
+  .recordMeta { font-size: 15px; }
+  .recordArrow { margin: 0; }
+  .empty { background: #fff; border-radius: 12px; border-color: var(--color-border); border-style: solid; padding: 56px 24px; }
+  .empty strong { font-size: 18px; }
+  .empty p { font-size: 16px; margin-bottom: 0; }
+  .archiveNote { font-size: 14px; }
+  .detailDate { font: 600 18px/1.4 var(--font-sans); }
+}

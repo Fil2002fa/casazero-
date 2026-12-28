@@ -31,3 +31,14 @@
 .text mark { background: #d9ecdf; color: #0b4a43; border-radius: 3px; padding: 0 1px; font-weight: 600; }
 .inline { color: var(--petrol); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .waiting span { animation: none; } }
+
+@media (min-width: 1024px) {
+  .bar { max-width: 860px; }
+  .input, .go { border-radius: 8px; }
+  .examples { flex-direction: row; flex-wrap: wrap; }
+  .examples button { border-radius: 8px; padding: 9px 16px; }
+  .answer, .askBox, .result, .waiting { max-width: 860px; }
+  .answer, .result { border-radius: 12px; padding: 18px 22px; }
+  .answerText, .text { font-size: 16px; }
+  .resultTitle { font-size: 16px; }
+}

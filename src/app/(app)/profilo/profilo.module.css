@@ -94,3 +94,25 @@
 .contactLink { display: flex; align-items: center; gap: 9px; min-height: 44px; font-size: 15px; font-weight: 600; color: #04342c; overflow-wrap: anywhere; }
 .contactLink:focus-visible { outline: 3px solid #a3c9b9; outline-offset: 2px; border-radius: 8px; }
 .homeCard .contactLink + .hint { margin-top: 6px; }
+
+/* Da computer: riquadri su due colonne. */
+@media (min-width: 1024px) {
+  .page { font-size: 16px; min-height: 0; }
+  .view { padding: 36px 48px 56px; columns: 2; column-gap: 24px; }
+  .intro { column-span: all; }
+  .eyebrow, .footCopy { display: none; }
+  .title { font-size: 38px; line-height: 1.2; letter-spacing: -.02em; margin-bottom: 6px; }
+  .lead { font-size: 16px; line-height: 1.5; }
+  .section { margin: 0 0 24px; break-inside: avoid; }
+  .sectionTitle { font: 600 20px/1.4 var(--font-sans); letter-spacing: -.02em; margin-bottom: 10px; }
+  .accountButton, .homeCard { padding: 20px 24px; }
+  .familyHead { padding: 18px 24px 0; }
+  .familyRow, .invitation { padding: 12px 24px; }
+  .inviteAction { padding: 16px 24px 20px; }
+  .notifications { padding: 0 24px; }
+  .accountFooter { padding: 12px 24px; min-height: 48px; font-size: 15px; }
+  .personName, .notifTitle, .familyName, .homeName, .homeUnit { font-size: 16px; }
+  .notifDescription, .fineprint, .lockNote, .hint, .label, .homeAddress, .personSub, .caption { font-size: 15px; }
+  .fullAction { width: auto; padding: 0 20px; font-size: 15px; }
+  .logout { margin-top: 0; width: auto; padding: 0 20px; }
+}

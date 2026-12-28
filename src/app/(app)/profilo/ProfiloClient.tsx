@@ -171,7 +171,7 @@ export function ProfiloClient({ fullName, phone, email, unit, builder, builderFa
       <div className={styles.view}>
         <header className={styles.intro}>
           <p className={styles.eyebrow}>Il tuo spazio</p>
-          <h1 className={styles.title}>Area personale.</h1>
+          <h1 className={styles.title}>Il tuo profilo</h1>
           <p className={styles.lead}>Gestisci il tuo account, gli accessi alla tua abitazione e le comunicazioni che ricevi.</p>
         </header>
 

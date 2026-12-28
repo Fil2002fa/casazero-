@@ -63,7 +63,8 @@ export function FascicoloList({ entries, reportHref }: { entries: FascicoloEntry
       </button>
       <section aria-labelledby="records-heading">
         <h2 id="records-heading" className={styles.sectionHeading}>Interventi registrati</h2>
-        <p className={styles.sectionDescription}>Consulta lo storico oppure cerca un intervento specifico.</p>
+        {entries.length > 0 && <p className={styles.sectionDescription}>Consulta lo storico oppure cerca un intervento specifico.</p>}
+        {entries.length > 0 && <>
         <div className={styles.filters} role="group" aria-label="Filtra per area">
           {SCOPES.map(option => (
             <button key={option.value} type="button" className={styles.filter} aria-pressed={scope === option.value} onClick={() => setScope(option.value)}>
@@ -86,6 +87,7 @@ export function FascicoloList({ entries, reportHref }: { entries: FascicoloEntry
           <span role="status">{visible.length} {visible.length === 1 ? 'intervento trovato' : 'interventi trovati'}</span>
           <span><ArrowDownUp size={13} aria-hidden="true" /> Dal più recente</span>
         </div>
+        </>}
         {groups.length ? groups.map(group => (
           <section key={group.year} className={styles.yearGroup} aria-label={`Interventi ${group.year}`}>
             <h3 className={styles.yearTitle}>{group.year}</h3>
