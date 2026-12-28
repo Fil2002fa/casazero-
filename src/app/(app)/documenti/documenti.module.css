@@ -92,3 +92,5 @@
 .btnDanger { background: transparent; color: #b34b40; }
 .btnDangerSolid { background: #b34b40; color: #fff; }
 .btn:disabled { opacity: .5; cursor: default; }
+
+.askHouse { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; font-size: 14px; font-weight: 650; color: #0b5149; }

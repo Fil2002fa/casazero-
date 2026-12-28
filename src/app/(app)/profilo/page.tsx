@@ -16,7 +16,7 @@ export default async function ProfiloPage() {
 
   const { data: profile, error: profileError } = await supabase
     .from('profiles')
-    .select('full_name, phone, notification_prefs')
+    .select('full_name, phone, notification_prefs, builder_id')
     .eq('id', user.id)
     .single()
 
@@ -24,6 +24,12 @@ export default async function ProfiloPage() {
     console.error('Profilo: lettura dati personali fallita', profileError)
     throw new Error('Impossibile caricare il profilo. Riprova.')
   }
+
+  // Contatti del costruttore: client di sessione, li concede la RLS ai residenti di quell'impresa.
+  const { data: builder, error: builderError } = profile?.builder_id
+    ? await supabase.from('builders').select('name, contact_email, contact_phone').eq('id', profile.builder_id).maybeSingle()
+    : { data: null, error: null }
+  if (builderError) console.error('Profilo: lettura contatti del costruttore fallita', builderError)
 
   const admin = createServiceClient()
 
@@ -122,6 +128,8 @@ export default async function ProfiloPage() {
       phone={profile?.phone ?? null}
       email={user.email ?? ''}
       unit={unit}
+      builder={builder ? { name: builder.name, email: builder.contact_email, phone: builder.contact_phone } : null}
+      builderFailed={!!builderError}
       members={members}
       invites={invitesWithQR}
       appUrl={appUrl}

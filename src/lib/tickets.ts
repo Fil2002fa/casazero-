@@ -293,6 +293,14 @@ export function ticketTitle(t: Pick<TicketRow, 'scope' | 'place'>): string {
   return t.scope === 'parti_comuni' ? 'Parti comuni' : 'Appartamento'
 }
 
+/** Come la chiama chi l'ha scritta: la prima frase della descrizione, tagliata a parola intera. */
+export function ticketHeadline(t: Pick<TicketRow, 'description'>): string {
+  const first = t.description.trim().split(/\n|(?<=[.!?])\s/)[0].replace(/\s+/g, ' ').replace(/\.$/, '')
+  if (first.length <= 70) return first
+  const cut = first.slice(0, 69)
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), 40)).replace(/[\s,;:]+$/, '')}…`
+}
+
 /** Giorno italiano di un istante, 'YYYY-MM-DD'. */
 export function dayIT(iso: string): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso))
@@ -339,6 +347,17 @@ export function residentLine(t: TicketStateRow & Pick<TicketRow, 'next_action' |
       if (t.next_action && t.next_action_date) return t.next_action_date < now.slice(0, 10) ? 'Aggiornamento in ritardo' : `Aggiornamento entro ${dayLongIT(t.next_action_date)}`
       return t.reopened ? 'Riaperta. Ora tocca a chi la segue' : 'Presa in carico'
   }
+}
+
+/** Per la Home: la riga normale e, a parte, quello che si chiede al residente. */
+export function residentLines(t: Parameters<typeof residentLine>[0], now: string): { main: string | null; ask: string | null } {
+  const line = residentLine(t, now)
+  return residentTurn(t, now) ? { main: null, ask: line } : { main: line, ask: null }
+}
+
+/** Va in "La tua casa, oggi": c'è una visita fissata, oppure tocca al residente. */
+export function showsToday(t: TicketStateRow, now: string): boolean {
+  return residentTurn(t, now) || (t.status === 'in_lavorazione' && ['confermata', 'da_verificare'].includes(visitOf(t, now)))
 }
 
 export type QueueKey = 'da_prendere' | 'in_ritardo' | 'da_fare' | 'in_corso' | 'da_confermare' | 'chiuse'

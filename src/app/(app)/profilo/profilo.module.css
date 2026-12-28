@@ -90,3 +90,7 @@
 @media (prefers-reduced-motion: reduce) {
   .switchTrack, .switchTrack::after { transition: none; }
 }
+
+.contactLink { display: flex; align-items: center; gap: 9px; min-height: 44px; font-size: 15px; font-weight: 600; color: #0b5149; overflow-wrap: anywhere; }
+.contactLink:focus-visible { outline: 3px solid #a3c9b9; outline-offset: 2px; border-radius: 8px; }
+.homeCard .contactLink + .hint { margin-top: 6px; }

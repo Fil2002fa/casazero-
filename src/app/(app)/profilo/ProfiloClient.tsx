@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { useFormStatus } from 'react-dom'
 import Image from 'next/image'
-import { Check, Copy, UserPlus, LogOut, Lock, Info, UserRound, ChevronRight } from 'lucide-react'
+import { Check, Copy, UserPlus, LogOut, Lock, Info, Mail, Phone, UserRound, ChevronRight } from 'lucide-react'
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { Button } from '@/components/ui/Button'
 import { useToast } from '@/components/ui/Toast'
@@ -33,11 +33,13 @@ function expiryDate(value: string) {
   return new Date(value).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Rome' })
 }
 
-export function ProfiloClient({ fullName, phone, email, unit, members, invites, appUrl, notifPrefs }: {
+export function ProfiloClient({ fullName, phone, email, unit, builder, builderFailed, members, invites, appUrl, notifPrefs }: {
   fullName: string | null
   phone: string | null
   email: string
   unit: { id: string; label: string; residence_id: string; residence_name: string; address: string | null } | null
+  builder: { name: string; email: string | null; phone: string | null } | null
+  builderFailed: boolean
   members: MemberRow[]
   invites: InviteRow[]
   appUrl: string
@@ -198,6 +200,21 @@ export function ProfiloClient({ fullName, phone, email, unit, members, invites, 
             </> : <p className={styles.hint}>Nessuna abitazione associata al tuo account.</p>}
           </div>
         </section>
+
+        {(builder || builderFailed) && (
+          <section className={styles.section} aria-labelledby="builder-title">
+            <h2 id="builder-title" className={styles.sectionTitle}>Il costruttore</h2>
+            <div className={`${styles.surface} ${styles.homeCard}`}>
+              {builder ? <>
+                <p className={styles.homeName}>{builder.name}</p>
+                {builder.phone && <a href={`tel:${builder.phone.replace(/[^\d+]/g, '')}`} className={styles.contactLink}><Phone size={16} aria-hidden="true" />{builder.phone}</a>}
+                {builder.email && <a href={`mailto:${builder.email}`} className={styles.contactLink}><Mail size={16} aria-hidden="true" />{builder.email}</a>}
+                {!builder.phone && !builder.email && <p className={styles.homeAddress}>Contatti non indicati.</p>}
+                <p className={styles.hint}>Per un problema in casa usa Segnala un problema: resta scritto e segui a che punto è.</p>
+              </> : <p className={styles.hint}>I contatti non si caricano in questo momento. Riprova.</p>}
+            </div>
+          </section>
+        )}
 
         <section className={styles.section} aria-labelledby="family-title">
           <div className={styles.sectionHeader}><h2 id="family-title" className={styles.sectionTitle}>Accessi familiari</h2>{unit && <span className={styles.caption}>{members.length + 1} {members.length === 0 ? 'persona' : 'persone'}</span>}</div>

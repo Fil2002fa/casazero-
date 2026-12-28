@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { AlertTriangle, ChevronRight, Download, Eye, FileText, Image as ImageIcon, Lock, Plus, Search, Trash2, Upload } from 'lucide-react'
 import { BottomSheet } from '@/components/ui/BottomSheet'
@@ -147,6 +148,7 @@ export function DocumentiList({
           onChange={e => setSearch(e.target.value)}
         />
       </div>
+      {isResident && <Link href="/cerca" className={styles.askHouse}>Cerca anche dentro manuali e scheda della casa<ChevronRight size={16} aria-hidden="true" /></Link>}
 
       {view.builderState === 'none' && (
         <section aria-label="Dal costruttore" style={{ marginTop: 25 }}>
