@@ -355,7 +355,7 @@ export default async function ResidenceDetailPage({ params }: { params: Params }
     { href: `/admin/residences/${id}/manutenzioni`, icon: Wrench,    label: 'Manutenzioni',   ...manutenzioniSub(overdueCount) },
     { href: `/admin/residences/${id}/fascicolo`,    icon: BookOpen,  label: 'Fascicolo',      sub: completionCount ? `${completionCount} completamenti` : null },
     { href: `/admin/residences/${id}/documenti`,    icon: FileText,  label: 'Documenti',      sub: docCount ? `${docCount} file` : null },
-    { href: `/admin/residences/${id}/fornitori`,    icon: Settings,  label: 'Fornitori',      sub: supplierCount ? `${supplierCount} fornitori` : null, managerOnly: true },
+    { href: `/admin/residences/${id}/fornitori`,    icon: Settings,  label: 'Chi ha fatto cosa', sub: supplierCount ? pluralize(supplierCount, 'ditta', 'ditte') : null, managerOnly: true },
     { href: `/admin/residences/${id}/attivita`,     icon: Activity,  label: 'Attività',       sub: lastEventLabel },
   ].filter(porta => canManage || !porta.managerOnly)
 
