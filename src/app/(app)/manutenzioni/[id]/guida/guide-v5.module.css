@@ -46,3 +46,19 @@
   .guide { padding-left: 18px; padding-right: 18px; }
   .step img { max-height: 205px; }
 }
+
+/* Da computer: una pagina da leggere, larga quanto basta. */
+@media (min-width: 1024px) {
+  .guide { width: calc(100% - 96px); max-width: 860px; min-height: 0; margin: 36px 48px 56px; padding: 24px 40px 40px; border: 1px solid var(--color-border); border-radius: 12px; box-shadow: none; clip-path: none; font-size: 16px; }
+  .exit { font-size: 15px; }
+  .title { font-size: 34px; }
+  .text { font-size: 17px; line-height: 1.6; }
+  .intro, .finished { padding: 20px 24px; }
+  .introTitle { font: 600 20px/1.4 var(--font-sans); }
+  .manual, .note, .noteText { font-size: 16px; }
+  .footnote { font-size: 14px; }
+  .step img { max-height: 380px; width: auto; }
+  .actions { display: flex; gap: 12px; }
+  .primary, .secondary, .start { width: auto; min-width: 160px; border-radius: 8px; font-size: 15px; }
+  .start { display: inline-flex; }
+}

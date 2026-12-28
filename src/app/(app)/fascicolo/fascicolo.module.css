@@ -41,7 +41,7 @@
 .search input { border: 0; background: transparent; width: 100%; min-width: 0; font-size: 14px; color: var(--color-text-primary); min-height: 42px; }
 .search input:focus-visible { outline: none; }
 .search input::placeholder { color: var(--sub); opacity: 1; }
-.year { min-height: 44px; max-width: 115px; min-width: 0; border: 1px solid var(--line); background: #fafbf9; border-radius: 10px; font-size: 14px; font-weight: 500; color: #425b4e; padding: 0 8px; cursor: pointer; }
+.year { min-height: 44px; max-width: 140px; min-width: 0; border: 1px solid var(--line); background: #fafbf9; border-radius: 10px; font-size: 14px; font-weight: 500; color: #425b4e; padding: 0 8px; cursor: pointer; }
 .resultLine { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; color: var(--sub); margin: 23px 0 13px; }
 .resultLine > span:last-child { display: flex; align-items: center; gap: 4px; }
 .yearGroup { margin-top: 18px; }
