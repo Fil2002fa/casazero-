@@ -19,7 +19,7 @@ interface BottomSheetProps {
 
 /**
  * Variante mobile di Modal: ancorata al bordo inferiore, radius solo in alto,
- * handle di trascinamento visivo. Stesso focus trap/portal/Escape di Modal —
+ * handle di trascinamento visivo. Da 1024px è una finestra al centro. Stesso focus trap/portal/Escape di Modal —
  * una modale non apre mai un'altra modale, vale anche per la bottom sheet.
  *
  * Il titolo è in Source Serif 4 come le intestazioni di pagina: la sheet apre
@@ -77,7 +77,7 @@ export function BottomSheet({ open, onClose, title, subtitle, children }: Bottom
 
   return createPortal(
     <div
-      className="fixed inset-0 z-modal-backdrop flex items-end justify-center bg-brand-dark/40"
+      className="fixed inset-0 z-modal-backdrop flex items-end justify-center bg-brand-dark/40 lg:items-center lg:p-8"
       onClick={onClose}
     >
       <div
@@ -88,16 +88,16 @@ export function BottomSheet({ open, onClose, title, subtitle, children }: Bottom
         tabIndex={-1}
         className={cn(
           'z-modal w-full max-w-lg rounded-t-xl bg-surface p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-elevated outline-none',
-          'max-h-[85vh] overflow-y-auto'
+          'max-h-[85vh] overflow-y-auto lg:max-w-xl lg:rounded-xl lg:p-7'
         )}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex justify-center pb-3">
+        <div className="flex justify-center pb-3 lg:hidden">
           <span className="h-1 w-10 rounded-full bg-border" aria-hidden="true" />
         </div>
         <div className="mb-4 flex items-start gap-3">
           <div className="flex-1 min-w-0 space-y-1">
-            <h2 id="sheet-title" className="font-serif text-[22px] font-semibold text-text-primary break-words">
+            <h2 id="sheet-title" className="font-serif lg:font-sans lg:tracking-tight text-[22px] font-semibold text-text-primary break-words">
               {title}
             </h2>
             {subtitle && <div className="text-sm text-text-secondary">{subtitle}</div>}

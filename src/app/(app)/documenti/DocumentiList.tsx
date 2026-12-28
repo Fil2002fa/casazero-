@@ -7,7 +7,9 @@ import { AlertTriangle, ChevronRight, Download, Eye, FileText, Image as ImageIco
 import { BottomSheet } from '@/components/ui/BottomSheet'
 import { useToast } from '@/components/ui/Toast'
 import { createClient } from '@/lib/supabase/client'
+import { pdfPreviewSrc, previewKind, type PreviewKind } from '@/lib/document-preview'
 import { pluralize } from '@/lib/pluralize'
+import { useIsDesktop } from '@/lib/useIsDesktop'
 import {
   RESIDENT_DOC_CATEGORIES,
   residentDocumentSheet,
@@ -50,7 +52,10 @@ function useStableClose(fn: () => void): () => void {
   return useCallback(() => ref.current(), [])
 }
 
+const OWN_LINE = 'Documento tuo. Lo vedete solo tu e chi vive con te.'
 const PRIVATE_LINE ='Li vedete solo tu e chi vive con te. Non il costruttore, non l’amministratore.'
+
+type Pick = { from: 'builder' | 'own'; key: string }
 
 // Tutti i documenti sono già in memoria (le stringhe sono composte sul server):
 // filtri e ricerca non passano dal server. `own` null = chi guarda non è un
@@ -60,24 +65,40 @@ export function DocumentiList({
   own,
   ownError = false,
   uploadSlot,
+  openDocumentId = null,
 }: {
   items: ResidentDocItem[]
   own: OwnDocItem[] | null
   ownError?: boolean
   uploadSlot?: React.ReactNode
+  /** Documento da mostrare subito (arrivo dalla Home). */
+  openDocumentId?: string | null
 }) {
+  const desktop = useIsDesktop()
   const [filter, setFilter] = useState<PageFilter>(EMPTY_PAGE_FILTERS.filter)
   const [search, setSearch] = useState(EMPTY_PAGE_FILTERS.search)
-  // Si tiene la chiave, non la voce: il foglio legge sempre dall'elenco corrente.
-  const [openKey, setOpenKey] = useState<string | null>(null)
-  const [openOwnId, setOpenOwnId] = useState<string | null>(null)
+  // Si tiene la chiave, non la voce: il dettaglio legge sempre dall'elenco corrente.
+  const [picked, setPicked] = useState<Pick | null>(() => {
+    const key = openDocumentId ? items.find(i => i.versions.some(v => v.id === openDocumentId))?.key : undefined
+    return key ? { from: 'builder', key } : null
+  })
+  const [deleting, setDeleting] = useState<OwnDocItem | null>(null)
   const [uploading, setUploading] = useState(false)
-  const openItem = openKey === null ? null : items.find(i => i.key === openKey) ?? null
-  const openOwn = openOwnId === null || !own ? null : own.find(i => i.id === openOwnId) ?? null
   const isResident = own !== null
 
   // Card verde, sezioni e righe: un solo calcolo sugli stessi due array.
   const view = useMemo(() => documentsPageView(items, own, { filter, search }), [items, own, filter, search])
+
+  // Da computer il dettaglio sta accanto all'elenco: se la voce scelta non è più in elenco, la prima che resta.
+  const listed: Pick[] = [
+    ...(view.builder?.sections ?? []).flatMap(section => section.items.map(i => ({ from: 'builder' as const, key: i.key }))),
+    ...(!ownError && view.own.state === 'list' ? view.own.items.map(i => ({ from: 'own' as const, key: i.id })) : []),
+  ]
+  const isPicked = (p: Pick) => p.from === current?.from && p.key === current?.key
+  const current = desktop ? listed.find(p => p.from === picked?.from && p.key === picked.key) ?? listed[0] ?? null : picked
+  const openItem = current?.from === 'builder' ? items.find(i => i.key === current.key) ?? null : null
+  const openOwn = current?.from === 'own' ? own?.find(i => i.id === current.key) ?? null : null
+  const close = useCallback(() => setPicked(null), [])
 
   function clearFilters() {
     setFilter('all')
@@ -91,7 +112,8 @@ export function DocumentiList({
   ]
 
   return (
-    <div className={`${home.home} pb-safe`}>
+    <div className={`${home.home} ${styles.page} pb-safe`}>
+      <div className={styles.head}>
       <div>
         <div className={home.eyebrow}>La tua casa</div>
         <h1 className={home.pageTitle}>Documenti</h1>
@@ -101,10 +123,19 @@ export function DocumentiList({
             : 'Quello che ti ha consegnato il costruttore. Tutto in un posto.'}
         </p>
       </div>
+      {isResident && (
+        <button type="button" className={`${styles.btn} ${styles.btnPrimary} ${styles.headAdd}`} onClick={() => setUploading(true)}>
+          <Plus size={18} aria-hidden="true" /> Aggiungi un documento
+        </button>
+      )}
+      </div>
 
       {uploadSlot}
 
-      <section className={home.overview} aria-label="Riepilogo documenti">
+      <div className={styles.split}>
+      <div className={styles.listSide}>
+
+      <section className={`${home.overview} ${styles.phoneOnly}`} aria-label="Riepilogo documenti">
         <p>L&apos;archivio della tua casa</p>
         <h2>Tutte le carte, quando ti servono.</h2>
         <div className={home.counts}>
@@ -169,7 +200,7 @@ export function DocumentiList({
             <div key={section.category}>
               <div className={styles.groupLabel}>{section.label}</div>
               <div className={home.listCard}>
-                {section.items.map(item => <DocRow key={item.key} item={item} onOpen={() => setOpenKey(item.key)} />)}
+                {section.items.map(item => <DocRow key={item.key} item={item} current={isPicked({ from: 'builder', key: item.key })} onOpen={() => setPicked({ from: 'builder', key: item.key })} />)}
               </div>
             </div>
           ))}
@@ -196,7 +227,7 @@ export function DocumentiList({
           </div>
           <p className={styles.privateLine}><Lock size={14} aria-hidden="true" /><span>{PRIVATE_LINE}</span></p>
           <div className={home.listCard}>
-            {view.own.items.map(item => <OwnRow key={item.id} item={item} onOpen={() => setOpenOwnId(item.id)} />)}
+            {view.own.items.map(item => <OwnRow key={item.id} item={item} current={isPicked({ from: 'own', key: item.id })} onOpen={() => setPicked({ from: 'own', key: item.id })} />)}
             <button type="button" className={styles.addRow} onClick={() => setUploading(true)}>
               <Plus size={15} aria-hidden="true" /> Aggiungi un documento
             </button>
@@ -231,8 +262,43 @@ export function DocumentiList({
         </div>
       )}
 
-      {openItem && <DetailSheet item={openItem} onClose={() => setOpenKey(null)} />}
-      {openOwn && <OwnSheet item={openOwn} onClose={() => setOpenOwnId(null)} />}
+      </div>
+
+      {desktop && (openItem || openOwn) && (
+        <aside aria-label="Documento scelto" className={styles.panel}>
+          {openItem && (
+            <>
+              <Preview key={openItem.key} kind={previewKind(openItem.versions[0].storagePath)} title={openItem.title} src={residentDocumentUrl(openItem.versions[0].storagePath, true)} />
+              <div className={styles.panelBody}>
+                <h2>{openItem.title}</h2>
+                <p>Caricato dal costruttore.</p>
+                <DocDetail item={openItem} />
+              </div>
+            </>
+          )}
+          {openOwn && (
+            <>
+              <Preview key={openOwn.id} kind={openOwn.isImage ? 'image' : 'pdf'} title={openOwn.title} src={ownDocumentUrl(openOwn.id, true)} />
+              <div className={styles.panelBody}>
+                <h2>{openOwn.title}</h2>
+                <p>{OWN_LINE}</p>
+                <OwnDetail item={openOwn} onDelete={() => setDeleting(openOwn)} />
+              </div>
+            </>
+          )}
+        </aside>
+      )}
+      </div>
+
+      {!desktop && !deleting && openItem && (
+        <BottomSheet open onClose={close} title={openItem.title} subtitle="Caricato dal costruttore."><DocDetail item={openItem} /></BottomSheet>
+      )}
+      {!desktop && !deleting && openOwn && (
+        <BottomSheet open onClose={close} title={openOwn.title} subtitle={<span className={styles.lockSub}><Lock size={14} aria-hidden="true" /> {OWN_LINE}</span>}>
+          <OwnDetail item={openOwn} onDelete={() => setDeleting(openOwn)} />
+        </BottomSheet>
+      )}
+      {deleting && <DeleteSheet item={deleting} onKeep={() => setDeleting(null)} onDeleted={() => { setDeleting(null); setPicked(null) }} />}
       {uploading && (
         <UploadSheet
           onClose={() => setUploading(false)}
@@ -248,14 +314,14 @@ export function DocumentiList({
 
 // Area principale (apre il foglio) e scarico sono due elementi fratelli, mai
 // uno dentro l'altro. L'icona scarica la versione più recente.
-function DocRow({ item, onOpen }: { item: ResidentDocItem; onOpen: () => void }) {
+function DocRow({ item, current, onOpen }: { item: ResidentDocItem; current: boolean; onOpen: () => void }) {
   const latest = item.versions[0]
   return (
-    <div className={styles.docRow}>
+    <div className={`${styles.docRow} ${current ? styles.docCurrent : ''}`}>
       <button
         type="button"
         className={styles.docMain}
-        aria-haspopup="dialog"
+        aria-current={current ? 'true' : undefined}
         aria-label={`Dettagli di ${item.title}`}
         onClick={onOpen}
       >
@@ -267,6 +333,8 @@ function DocRow({ item, onOpen }: { item: ResidentDocItem; onOpen: () => void })
             {item.versionsLabel && <span className={styles.ver}>{item.versionsLabel}</span>}
           </div>
         </div>
+        <span className={styles.colAbout}>{item.sistemaLabel ?? item.scopeLabel}</span>
+        <span className={styles.colDate}>{item.dateLabel}</span>
       </button>
       <a className={styles.iconBtn} href={residentDocumentUrl(latest.storagePath)} aria-label={`Scarica ${item.title}`}>
         <Download size={18} aria-hidden="true" />
@@ -275,14 +343,14 @@ function DocRow({ item, onOpen }: { item: ResidentDocItem; onOpen: () => void })
   )
 }
 
-function OwnRow({ item, onOpen }: { item: OwnDocItem; onOpen: () => void }) {
+function OwnRow({ item, current, onOpen }: { item: OwnDocItem; current: boolean; onOpen: () => void }) {
   const Icon = item.isImage ? ImageIcon : FileText
   return (
-    <div className={styles.docRow}>
+    <div className={`${styles.docRow} ${current ? styles.docCurrent : ''}`}>
       <button
         type="button"
         className={styles.docMain}
-        aria-haspopup="dialog"
+        aria-current={current ? 'true' : undefined}
         aria-label={`Dettagli di ${item.title}`}
         onClick={onOpen}
       >
@@ -294,6 +362,8 @@ function OwnRow({ item, onOpen }: { item: OwnDocItem; onOpen: () => void }) {
             <span>{ownDocumentMeta(item)}</span>
           </div>
         </div>
+        <span className={styles.colAbout}>{item.kindLabel}</span>
+        <span className={styles.colDate}>{item.dateLabel}</span>
       </button>
       <a className={styles.iconBtn} href={ownDocumentUrl(item.id)} aria-label={`Scarica ${item.title}`}>
         <Download size={18} aria-hidden="true" />
@@ -302,13 +372,26 @@ function OwnRow({ item, onOpen }: { item: OwnDocItem; onOpen: () => void }) {
   )
 }
 
-// Foglio di dettaglio: i testi vengono tutti da residentDocumentSheet.
-// BottomSheet gestisce portale, focus, Escape e ritorno del focus alla riga.
-function DetailSheet({ item, onClose }: { item: ResidentDocItem; onClose: () => void }) {
+// Anteprima, da computer: il PDF lo disegna il browser, prima pagina a tutta larghezza.
+function Preview({ kind, title, src }: { kind: PreviewKind; title: string; src: string }) {
+  const [failed, setFailed] = useState(false)
+  if (kind === 'unsupported' || failed) return <p className={styles.noPreview}>Anteprima non disponibile. Il file si apre con il pulsante qui sotto.</p>
+  return (
+    <div className={styles.preview}>
+      {kind === 'pdf'
+        ? <iframe src={pdfPreviewSrc(src)} title={`Anteprima di ${title}`} tabIndex={-1} />
+        // eslint-disable-next-line @next/next/no-img-element -- indirizzo firmato che scade: next/image lo terrebbe in cache
+        : <img src={src} alt={`Anteprima di ${title}`} onError={() => setFailed(true)} />}
+    </div>
+  )
+}
+
+// Dati, versioni e pulsanti: gli stessi nel foglio del telefono e accanto all'elenco.
+// I testi vengono tutti da residentDocumentSheet.
+function DocDetail({ item }: { item: ResidentDocItem }) {
   const sheet = residentDocumentSheet(item)
   const latest = item.versions[0]
   return (
-    <BottomSheet open onClose={onClose} title={item.title} subtitle="Caricato dal costruttore.">
       <div className={styles.sheetBody}>
         <dl className={styles.kv}>
           {sheet.rows.map(r => (
@@ -347,74 +430,11 @@ function DetailSheet({ item, onClose }: { item: ResidentDocItem; onClose: () => 
           </a>
         </div>
       </div>
-    </BottomSheet>
   )
 }
 
-// Dettaglio di un documento del residente, con eliminazione in due passi.
-// Qualunque membro attivo può eliminare un documento che vede (059).
-function OwnSheet({ item, onClose }: { item: OwnDocItem; onClose: () => void }) {
-  const router = useRouter()
-  const { showToast } = useToast()
-  const [confirming, setConfirming] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  async function remove() {
-    setBusy(true)
-    setError(null)
-    try {
-      const result = await deleteResidentDocument({ id: item.id })
-      if (!result.ok) {
-        setError(result.error)
-        setBusy(false)
-        router.refresh()
-        return
-      }
-      setBusy(false)
-      onClose()
-      showToast('success', 'Documento eliminato.')
-      router.refresh()
-    } catch (err) {
-      console.error('[documenti-pwa] eliminazione: chiamata fallita', err)
-      setError('Non è stato possibile eliminare il documento. Controlla la connessione e riprova.')
-      setBusy(false)
-    }
-  }
-
-  const close = useStableClose(() => { if (!busy) onClose() })
-
-  // key diversa: il foglio si rimonta e il focus va sul suo primo elemento,
-  // invece di restare sul pulsante Elimina appena smontato.
-  if (confirming) {
-    return (
-      <BottomSheet key="confirm" open onClose={close} title="Eliminare questo documento?">
-        <div className={styles.sheetBody}>
-          <p className={styles.sheetDesc}>
-            «{item.title}» verrà tolto dall’archivio per te e per chi vive con te. Non si può recuperare.
-          </p>
-          {error && <ErrorLine message={error} />}
-          <div className={styles.sheetActions} style={{ marginTop: 16 }}>
-            <button type="button" className={`${styles.btn} ${styles.btnDangerSolid}`} onClick={remove} disabled={busy}>
-              <Trash2 size={15} aria-hidden="true" /> {busy ? 'Eliminazione in corso…' : 'Elimina'}
-            </button>
-            <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={() => { setConfirming(false); setError(null) }} disabled={busy}>
-              Tienilo
-            </button>
-          </div>
-        </div>
-      </BottomSheet>
-    )
-  }
-
+function OwnDetail({ item, onDelete }: { item: OwnDocItem; onDelete: () => void }) {
   return (
-    <BottomSheet
-      key="detail"
-      open
-      onClose={close}
-      title={item.title}
-      subtitle={<span className={styles.lockSub}><Lock size={14} aria-hidden="true" /> Documento tuo. Lo vedete solo tu e chi vive con te.</span>}
-    >
       <div className={styles.sheetBody}>
         <dl className={styles.kv}>
           {ownDocumentSheetRows(item).map(r => (
@@ -431,8 +451,58 @@ function OwnSheet({ item, onClose }: { item: OwnDocItem; onClose: () => void }) 
           <a className={`${styles.btn} ${styles.btnSecondary}`} href={ownDocumentUrl(item.id)}>
             <Download size={15} aria-hidden="true" /> Scarica
           </a>
-          <button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={() => setConfirming(true)}>
+          <button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={onDelete}>
             <Trash2 size={15} aria-hidden="true" /> Elimina
+          </button>
+        </div>
+      </div>
+  )
+}
+
+// Eliminazione in due passi. Qualunque membro attivo può eliminare un documento che vede (059).
+function DeleteSheet({ item, onKeep, onDeleted }: { item: OwnDocItem; onKeep: () => void; onDeleted: () => void }) {
+  const router = useRouter()
+  const { showToast } = useToast()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function remove() {
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await deleteResidentDocument({ id: item.id })
+      if (!result.ok) {
+        setError(result.error)
+        setBusy(false)
+        router.refresh()
+        return
+      }
+      setBusy(false)
+      onDeleted()
+      showToast('success', 'Documento eliminato.')
+      router.refresh()
+    } catch (err) {
+      console.error('[documenti-pwa] eliminazione: chiamata fallita', err)
+      setError('Non è stato possibile eliminare il documento. Controlla la connessione e riprova.')
+      setBusy(false)
+    }
+  }
+
+  const close = useStableClose(() => { if (!busy) onKeep() })
+
+  return (
+    <BottomSheet open onClose={close} title="Eliminare questo documento?">
+      <div className={styles.sheetBody}>
+        <p className={styles.sheetDesc}>
+          «{item.title}» verrà tolto dall’archivio per te e per chi vive con te. Non si può recuperare.
+        </p>
+        {error && <ErrorLine message={error} />}
+        <div className={styles.sheetActions} style={{ marginTop: 16 }}>
+          <button type="button" className={`${styles.btn} ${styles.btnDangerSolid}`} onClick={remove} disabled={busy}>
+            <Trash2 size={15} aria-hidden="true" /> {busy ? 'Eliminazione in corso…' : 'Elimina'}
+          </button>
+          <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onKeep} disabled={busy}>
+            Tienilo
           </button>
         </div>
       </div>

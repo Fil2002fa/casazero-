@@ -46,7 +46,8 @@ async function residenceIdFor(
   return { residenceId, error: error?.message ?? null }
 }
 
-export default async function DocumentiPage() {
+export default async function DocumentiPage({ searchParams }: { searchParams: Promise<{ apri?: string | string[] }> }) {
+  const { apri } = await searchParams
   const profile = await requireProfile()
   const supabase = await createClient()
   const canUpload = profile.role === 'admin' || profile.role === 'super_admin'
@@ -109,6 +110,7 @@ export default async function DocumentiPage() {
       items={items}
       own={own}
       ownError={ownError}
+      openDocumentId={typeof apri === 'string' ? apri : null}
       uploadSlot={canUpload && residenceId ? <UploadDocumentForm residenceId={residenceId} /> : undefined}
     />
   )
