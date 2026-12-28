@@ -5,7 +5,7 @@ import { ChevronLeft } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { requireProfile } from '@/lib/auth'
 import { loadTicket } from '@/lib/tickets.server'
-import { awaitsConfirmation, firstName, formatInstantIT, isOpenTicket, residentEvents, ticketEventView, ticketHeadline, ticketTitle } from '@/lib/tickets'
+import { awaitsConfirmation, firstName, formatInstantIT, isOpenTicket, residentEvents, ticketEventView, ticketHeadline, ticketStatusView, ticketTitle } from '@/lib/tickets'
 import { dayLongIT, nowIT, slotLabel, visitOf } from '@/lib/ticket-visits'
 import home from '../../home.module.css'
 import styles from '../segnalazioni.module.css'
@@ -91,10 +91,10 @@ export default async function SegnalazionePage({ params, searchParams }: {
               </p>
             </section>
           )}
-          {closing && t.reply && (
-            <section className={styles.box}>
-              <p className={styles.boxTitle}>{t.status === 'respinta' ? 'Perché è stata chiusa' : 'Cosa è stato fatto'}</p>
-              <p>{t.reply}</p>
+          {closing && (
+            <section className={styles.box} aria-label="Com’è finita">
+              <p className={styles.boxTitle}>{ticketStatusView(t, 'residente', now).label}</p>
+              {t.reply && <p>{t.reply}</p>}
             </section>
           )}
           {open && <UpdateForm id={t.id} hasVisit={hasVisit} who={who} />}
