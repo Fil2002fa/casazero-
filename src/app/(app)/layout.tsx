@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import BottomNav from '@/components/BottomNav'
+import BottomNav, { ResidentMain, ResidentSideNav } from '@/components/BottomNav'
 import { getWhitelabelBrand } from '@/lib/whitelabel'
 import { getProfile } from '@/lib/auth'
 import { getResidentTopBarSubtitle } from '@/lib/resident-unit'
@@ -20,13 +20,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       className="min-h-svh flex flex-col"
       style={{ '--wl-brand-dark': brandDark, '--wl-logo': logoUrl ? `url(${logoUrl})` : 'none' } as React.CSSProperties}
     >
-      {/* Colonna centrata: stessa larghezza del contenuto della BottomNav
-          (max-w-lg), così la nav resta allineata e non orfana su viewport
-          larghi. Il background resta a piena pagina, è sul body. */}
-      <main className="flex-1 w-full max-w-lg mx-auto pb-20">
-        {profile && <ResidentTopBar subtitle={topBarSubtitle} />}
-        {children}
-      </main>
+      {profile && <ResidentSideNav subtitle={topBarSubtitle} />}
+      {/* Telefono: colonna max-w-lg, allineata alla barra in basso. Da 1024px il
+          menu sta a sinistra e la larghezza la decide la pagina (ResidentMain).
+          Il background resta a piena pagina, è sul body. */}
+      <div className="flex-1 flex flex-col lg:pl-60">
+        <ResidentMain>
+          {profile && <ResidentTopBar subtitle={topBarSubtitle} />}
+          {children}
+        </ResidentMain>
+      </div>
       <BottomNav />
     </div>
   )

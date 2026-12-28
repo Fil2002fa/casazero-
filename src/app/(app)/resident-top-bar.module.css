@@ -24,3 +24,6 @@
 @media (max-width: 400px) {
   .appTop { padding: calc(15px + env(safe-area-inset-top, 0px)) 18px 10px; }
 }
+
+/* Da computer marchio e casa sono nel menu a sinistra. */
+@media (min-width: 1024px) { .appTop { display: none; } }

@@ -7,3 +7,16 @@
 .item[aria-current] { color: #0b5149; font-weight: 760; }
 .item[aria-current] .icon { background: #dcece4; }
 .item:focus-visible { outline: 3px solid #a3c9b9; outline-offset: -2px; border-radius: 10px; }
+
+/* Menu a sinistra, da 1024px. */
+.side { position: fixed; inset: 0 auto 0 0; width: 15rem; flex-direction: column; gap: 24px; overflow-y: auto; padding: 24px 16px; background: #fff; border-right: 1px solid #e0e7e0; color: #1c312d; font-family: var(--font-inter), 'Segoe UI', sans-serif; }
+.brand { display: flex; align-items: center; gap: 12px; padding: 0 8px; }
+.brandMark { flex: 0 0 38px; height: 38px; border-radius: 11px; background: #0b5149; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 14px; }
+.brandText { min-width: 0; }
+.brandName { margin: 0; font-weight: 650; font-size: 16px; line-height: 1.25; }
+.brandSub { margin: 2px 0 0; font-size: 12px; line-height: 1.35; color: #5c6e67; overflow-wrap: anywhere; }
+.sideNav { display: flex; flex-direction: column; gap: 4px; }
+.sideItem { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; border-radius: 12px; font-size: 15px; font-weight: 500; }
+.sideItem:hover { background: #f4f7f4; }
+.sideItem[aria-current] { background: #e3efe8; color: #0b5149; font-weight: 650; }
+.sideItem:focus-visible { outline: 3px solid #a3c9b9; outline-offset: -2px; }

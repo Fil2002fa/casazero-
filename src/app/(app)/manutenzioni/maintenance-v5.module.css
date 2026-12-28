@@ -143,3 +143,9 @@
   .detailDatesGrid { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
   .detailGuide { padding: 14px; }
 }
+
+/* Da computer marchio e casa sono nel menu a sinistra: qui resta solo il ritorno alla lista. */
+@media (min-width: 1024px) {
+  .appTop:not(:has(.detailHeaderBack)) { display: none; }
+  .appTop:has(.detailHeaderBack) { position: static; border-bottom: 0; }
+}

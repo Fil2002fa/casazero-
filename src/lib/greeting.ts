@@ -7,10 +7,10 @@
 // parte locale dell'email, il nome non c'è. Altrimenti si usa solo il primo nome.
 // Mai ricavato dall'email.
 //
-// ORA. Si legge in Europe/Rome, non nel fuso del server: Buongiorno 5-12,
-// Ciao 13-17, Buonasera 18-4 (le ore intere, 12:59 è ancora Buongiorno).
+// ORA. Si legge in Europe/Rome, non nel fuso del server: Buongiorno dalle 5
+// (le ore intere) fino alle 17, poi Buonasera. Deciso il 28/12/2026: due saluti soli.
 
-export type GreetingWord = 'Buongiorno' | 'Ciao' | 'Buonasera'
+export type GreetingWord = 'Buongiorno' | 'Buonasera'
 
 export function romeHour(now: Date): number {
   const h = new Intl.DateTimeFormat('en-GB', {
@@ -21,9 +21,7 @@ export function romeHour(now: Date): number {
 
 export function greetingWord(now: Date): GreetingWord {
   const h = romeHour(now)
-  if (h >= 5 && h <= 12) return 'Buongiorno'
-  if (h >= 13 && h <= 17) return 'Ciao'
-  return 'Buonasera'
+  return h >= 5 && h <= 17 ? 'Buongiorno' : 'Buonasera'
 }
 
 function norm(s: string): string {
