@@ -41,7 +41,7 @@ export function HomeRiepilogo({ awaitingDelivery, overdue, soon, top, today }: {
   return (
     <section className={styles.overview} aria-label="La tua casa, oggi">
       <p>La tua casa, oggi</p>
-      <h2>{total === 1 ? 'Ci è 1 cosa a cui pensare.' : `Ci sono ${total} cose a cui pensare.`}</h2>
+      <h2>{total === 1 ? 'C’è 1 cosa a cui pensare.' : `Ci sono ${total} cose a cui pensare.`}</h2>
       <div className={styles.counts}>
         <span><strong>{overdue}</strong> {overdue === 1 ? 'scaduta' : 'scadute'}</span>
         <span><strong>{soon}</strong> entro 30 giorni</span>

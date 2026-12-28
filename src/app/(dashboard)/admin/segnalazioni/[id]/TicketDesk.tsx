@@ -66,7 +66,7 @@ export function TicketDesk({ ticket: t, now, suppliers, contact, supplier, hasRe
     }
   }
   const form = (where: FormAction[]) => d.open && where.includes(d.open) && (
-    <ActForm key={d.open} action={d.open} today={today} suppliers={suppliers} error={d.error} isPending={d.isPending} onCancel={d.close}
+    <ActForm key={`form-${d.open}`} action={d.open} today={today} suppliers={suppliers} error={d.error} isPending={d.isPending} onCancel={d.close}
       accessDefault={!common} initial={initial(d.open)}
       warning={visit === 'confermata' && (d.open === 'orari_proposti' || d.open === 'appuntamento_fissato') ? `La visita di ${slotLabel(appointment)} viene annullata. Il residente è avvisato: avvisa tu chi doveva andare.` : null}
       onSubmit={input => d.run(d.open!, input, d.done)} />
