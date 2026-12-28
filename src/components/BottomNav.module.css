@@ -2,7 +2,7 @@
 .nav { background: #fff; border-color: #e8ede7; font-family: var(--font-sans); }
 .row { display: flex; align-items: stretch; justify-content: space-between; height: 67px; padding: 6px 6px; max-width: 32rem; margin: 0 auto; }
 /* La larghezza segue la parola: "Manutenzioni" entra intera anche a 320px. */
-.item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; flex: 1 1 auto; min-width: 44px; min-height: 44px; font-size: 11px; font-weight: 600; line-height: 1.25; white-space: nowrap; color: #5c6e67; }
+.item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; flex: 1 1 auto; min-width: 44px; min-height: 44px; font-size: 12px; font-weight: 600; line-height: 1.25; white-space: nowrap; color: #5c6e67; }
 .icon { display: grid; place-items: center; width: 46px; height: 28px; border-radius: 14px; }
 .item[aria-current] { color: #04342c; font-weight: 600; }
 .item[aria-current] .icon { background: #dcece4; }

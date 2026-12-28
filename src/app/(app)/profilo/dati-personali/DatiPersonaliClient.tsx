@@ -60,16 +60,16 @@ export function DatiPersonaliClient({ fullName, phone, email, embedded = false, 
             <Input id="resident-name" className={styles.nameInput} autoComplete="name" autoFocus={!embedded} required minLength={2} maxLength={100} value={name} disabled={saving} error={!!error} aria-describedby={error ? 'name-error' : 'name-help'} onChange={event => setName(event.target.value)} />
             <p id="name-help" className={styles.fieldCaption}>Puoi modificare il tuo nome. Gli altri dati sono mostrati in sola lettura.</p>
           </> : <>
-            <p className="text-xs text-text-secondary mb-1">Nome e cognome</p>
+            <p className="text-sm text-text-secondary mb-1">Nome e cognome</p>
             <p className="text-base text-text-primary break-words">{savedName || 'Non impostato'}</p>
           </>}
         </div>
         <div>
-          <p className="text-xs text-text-secondary mb-1">Telefono</p>
+          <p className="text-sm text-text-secondary mb-1">Telefono</p>
           <p className={embedded ? styles.readonly : 'text-base text-text-primary break-words'}>{phone || 'Non impostato'}</p>
         </div>
         <div>
-          <p className="text-xs text-text-secondary mb-1">Email</p>
+          <p className="text-sm text-text-secondary mb-1">Email</p>
           <p className={embedded ? styles.readonly : 'text-base text-text-primary break-all'}>{email || 'Non impostata'}</p>
         </div>
         {error && <p id="name-error" role="alert" className="text-sm text-status-overdue">{error}</p>}

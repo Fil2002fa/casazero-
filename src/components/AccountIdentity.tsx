@@ -27,7 +27,7 @@ export function AccountIdentity({
       <p className={`text-sm font-medium truncate ${onDark ? 'text-white' : 'text-text-primary'}`}>
         {name ?? email ?? 'Account senza nome'}
       </p>
-      <p className={`text-xs truncate ${onDark ? 'text-[#bfd6cc]' : 'text-text-secondary'}`}>
+      <p className={`text-sm truncate ${onDark ? 'text-[#bfd6cc]' : 'text-text-secondary'}`}>
         {name && email ? `${label} · ${email}` : label}
       </p>
     </div>

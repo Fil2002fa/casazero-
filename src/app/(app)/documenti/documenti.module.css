@@ -7,7 +7,7 @@
 /* Filtri per categoria: una riga scorrevole */
 .filters { display: flex; gap: 7px; overflow-x: auto; padding: 18px 0 12px; scrollbar-width: none; }
 .filters::-webkit-scrollbar { display: none; }
-.filter { border: 1px solid #dde6dd; background: #fff; padding: 9px 13px; border-radius: 99px; font-size: 12px; font-weight: 600; white-space: nowrap; color: #5c6e67; min-height: 44px; flex-shrink: 0; }
+.filter { border: 1px solid #dde6dd; background: #fff; padding: 9px 13px; border-radius: 99px; font-size: 14px; font-weight: 600; white-space: nowrap; color: #5c6e67; min-height: 44px; flex-shrink: 0; }
 .filterActive { color: #fff; background: var(--petrol); border-color: var(--petrol); }
 
 /* Ricerca. 16px: sotto, Safari su iPhone ingrandisce la pagina alla messa a fuoco. */
@@ -17,7 +17,7 @@
 .searchIcon { position: absolute; top: 14px; left: 13px; color: #8ba098; display: grid; place-items: center; pointer-events: none; }
 
 /* Gruppi per categoria dentro "Dal costruttore" */
-.groupLabel { font-size: 10px; text-transform: uppercase; letter-spacing: .13em; font-weight: 600; color: #5c6e67; margin: 16px 1px 9px; }
+.groupLabel { font-size: 13px; font-weight: 600; color: #5c6e67; margin: 16px 1px 9px; }
 
 /* Riga documento: area principale + azione di scarico, mai uno dentro l'altra */
 .docRow { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid #edf0eb; padding-right: 10px; }
@@ -25,30 +25,30 @@
 .docMain { flex: 1; min-width: 0; background: #fff; text-align: left; display: flex; align-items: center; gap: 12px; padding: 13px 6px 13px 14px; color: var(--ink); min-height: 62px; }
 /* Specificità doppia: batte .symbol (40px) di home.module.css qualunque sia l'ordine dei fogli. */
 .docMain .rowSymbol { width: 36px; height: 36px; flex: 0 0 36px; }
-.docMeta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 5px; font-size: 11px; color: #5c6e67; }
-.ver { font-size: 10px; font-weight: 600; color: #405e53; background: #eaf0e9; border-radius: 100px; padding: 2px 8px; }
+.docMeta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 5px; font-size: 13px; color: #5c6e67; }
+.ver { font-size: 13px; font-weight: 600; color: #405e53; background: #eaf0e9; border-radius: 100px; padding: 2px 8px; }
 .iconBtn { width: 44px; height: 44px; flex: 0 0 44px; border: 1px solid #d5e3d9; border-radius: 11px; background: #f4f9f5; display: grid; place-items: center; color: var(--petrol); }
 
 /* Stato vuoto con icona e pulsante */
 .emptyIcon { display: grid; place-items: center; margin-bottom: 7px; color: #5c6e67; }
-.emptyBtn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; width: 100%; margin-top: 15px; padding: 11px 16px; border-radius: 12px; border: 1px solid #b6d0bc; background: #fff; color: var(--petrol); font-weight: 600; font-size: 12px; }
+.emptyBtn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; width: 100%; margin-top: 15px; padding: 11px 16px; border-radius: 12px; border: 1px solid #b6d0bc; background: #fff; color: var(--petrol); font-weight: 600; font-size: 14px; }
 
 /* Foglio di dettaglio. BottomSheet è montato in un portale fuori da .home: i token
    (--petrol, --ink) e l'anello di focus si ridefiniscono qui. */
 .sheetBody { --petrol: #04342c; color: #1c312d; font-size: 14px; }
 .sheetBody :is(a, button):focus-visible { outline: 3px solid #a3c9b9; outline-offset: 3px; }
-.kv { display: grid; grid-template-columns: auto 1fr; gap: 7px 14px; font-size: 12px; margin: 4px 0 16px; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 7px 14px; font-size: 14px; margin: 4px 0 16px; }
 .kv dt { color: #5c6e67; }
 .kv dd { margin: 0; font-weight: 600; color: #34574c; overflow-wrap: anywhere; }
-.fieldLabel { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .13em; font-weight: 600; color: #5c6e67; margin: 18px 0 8px; }
+.fieldLabel { display: block; font-size: 13px; font-weight: 600; color: #5c6e67; margin: 18px 0 8px; }
 .verList { border: 1px solid #e0e7e2; border-radius: 14px; overflow: hidden; margin-bottom: 16px; }
-.verItem { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #edf0eb; font-size: 12px; }
+.verItem { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #edf0eb; font-size: 14px; }
 .verItem:last-child { border-bottom: 0; }
 .verItem span { flex: 1; }
-.verItem small { color: #5c6e67; font-size: 11px; }
-.verItem a { color: var(--petrol); font-weight: 600; font-size: 11px; min-height: 44px; display: inline-flex; align-items: center; padding: 0 6px; }
+.verItem small { color: #5c6e67; font-size: 13px; }
+.verItem a { color: var(--petrol); font-weight: 600; font-size: 13px; min-height: 44px; display: inline-flex; align-items: center; padding: 0 6px; }
 .sheetActions { display: grid; gap: 8px; }
-.btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; width: 100%; padding: 11px 16px; border-radius: 12px; border: 1px solid transparent; font-weight: 600; font-size: 12px; }
+.btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; width: 100%; padding: 11px 16px; border-radius: 12px; border: 1px solid transparent; font-weight: 600; font-size: 14px; }
 .btnPrimary { background: var(--petrol); color: #fff; }
 .btnSecondary { background: #fff; color: var(--petrol); border-color: #b6d0bc; }
 
@@ -57,7 +57,7 @@
    Safari su iPhone ingrandisce la pagina alla messa a fuoco. */
 
 /* Riga del lucchetto sotto il titolo di sezione */
-.privateLine { display: flex; align-items: flex-start; gap: 7px; font-size: 11px; line-height: 1.5; color: #5c6e67; margin: -4px 1px 12px; }
+.privateLine { display: flex; align-items: flex-start; gap: 7px; font-size: 13px; line-height: 1.5; color: #5c6e67; margin: -4px 1px 12px; }
 .privateLine svg { flex-shrink: 0; margin-top: 2px; }
 
 /* CTA nella card verde: simbolo menta, non quello rosso di .ovNext .symbol */
@@ -66,28 +66,28 @@
 
 /* Righe dei documenti tuoi */
 .mineIco { background: #deebe4; color: var(--petrol); }
-.docType { font-size: 9px; font-weight: 600; letter-spacing: .08em; color: #5c6e67; background: #f1f4f0; border-radius: 6px; padding: 3px 6px; text-transform: uppercase; }
-.addRow { width: 100%; border-top: 1px solid #edf0eb; background: #fff; color: var(--petrol); font-weight: 600; font-size: 12px; min-height: 46px; display: flex; align-items: center; justify-content: center; gap: 7px; }
+.docType { font-size: 13px; font-weight: 600; color: #5c6e67; background: #f1f4f0; border-radius: 6px; padding: 3px 6px; }
+.addRow { width: 100%; border-top: 1px solid #edf0eb; background: #fff; color: var(--petrol); font-weight: 600; font-size: 14px; min-height: 46px; display: flex; align-items: center; justify-content: center; gap: 7px; }
 
 /* Foglio di caricamento */
-.sheetDesc { font-size: 12px; color: #5c6e67; line-height: 1.6; margin: 0; }
+.sheetDesc { font-size: 14px; color: #5c6e67; line-height: 1.6; margin: 0; }
 .lockSub { display: inline-flex; align-items: flex-start; gap: 7px; }
 .lockSub svg { flex-shrink: 0; margin-top: 3px; }
 .drop { position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; border: 1.5px dashed #b6d0bc; background: #f6faf6; border-radius: 16px; padding: 20px 14px; text-align: center; color: var(--petrol); cursor: pointer; min-height: 44px; }
-.drop strong { font-size: 13px; }
-.drop small { font-size: 11px; color: #5c6e67; }
+.drop strong { font-size: 15px; }
+.drop small { font-size: 13px; color: #5c6e67; }
 .drop input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .drop:focus-within { outline: 3px solid #a3c9b9; outline-offset: 3px; }
 .filePill { display: flex; align-items: center; gap: 11px; border: 1px solid #d5e3d9; background: #f6faf6; border-radius: 14px; padding: 11px 12px; }
 .filePill .pillSymbol { width: 36px; height: 36px; flex: 0 0 36px; }
-.fpName { font-weight: 600; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fpSize { font-size: 11px; color: #5c6e67; margin-top: 2px; }
-.fpChange { background: transparent; color: var(--petrol); font-weight: 600; font-size: 11px; padding: 0 8px; min-height: 44px; min-width: 44px; flex-shrink: 0; }
+.fpName { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fpSize { font-size: 13px; color: #5c6e67; margin-top: 2px; }
+.fpChange { background: transparent; color: var(--petrol); font-weight: 600; font-size: 13px; padding: 0 8px; min-height: 44px; min-width: 44px; flex-shrink: 0; }
 .typeGrid { display: flex; flex-wrap: wrap; gap: 7px; }
 .textInput { width: 100%; padding: 12px 13px; border: 1px solid #e1e8e1; border-radius: 13px; background: #fff; color: #1c312d; min-height: 44px; font: inherit; font-size: 16px; }
 .textInput:focus-visible { outline: 3px solid #a3c9b9; outline-offset: 3px; }
-.err { display: flex; gap: 8px; align-items: flex-start; background: #fcebe6; color: #b34b40; border-radius: 10px; padding: 10px 12px; font-size: 12px; line-height: 1.5; margin-top: 9px; }
-.noteInfo { display: flex; gap: 9px; align-items: flex-start; border-left: 3px solid #97baaa; background: #edf4ef; color: #345b4b; border-radius: 8px; padding: 12px; font-size: 12px; line-height: 1.55; margin: 16px 0; }
+.err { display: flex; gap: 8px; align-items: flex-start; background: #fcebe6; color: #b34b40; border-radius: 10px; padding: 10px 12px; font-size: 14px; line-height: 1.5; margin-top: 9px; }
+.noteInfo { display: flex; gap: 9px; align-items: flex-start; border-left: 3px solid #97baaa; background: #edf4ef; color: #345b4b; border-radius: 8px; padding: 12px; font-size: 14px; line-height: 1.55; margin: 16px 0; }
 .btnGhost { background: transparent; color: var(--petrol); }
 .btnDanger { background: transparent; color: #b34b40; }
 .btnDangerSolid { background: #b34b40; color: #fff; }
